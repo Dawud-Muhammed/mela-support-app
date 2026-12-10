@@ -1,4 +1,4 @@
-<x-portal-layout :title="'Case '.$case->reference">
+<x-union-layout :title="'Case '.$case->reference" :subtitle="$case->category?->name ?? 'Casework Detail'">
     <div class="space-y-6">
         <!-- Breadcrumb & Header -->
         <div class="glass-card rounded-[2rem] p-6 sm:p-8">
@@ -286,4 +286,4 @@
             </aside>
         </div>
     </div>
-</x-portal-layout>
+</x-union-layout>

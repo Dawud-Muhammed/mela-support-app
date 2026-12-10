@@ -83,27 +83,10 @@
 
                 @auth
                 <div class="hidden lg:flex items-center gap-2 shrink-0">
-                    <a href="{{ route('union.cases.index') }}" data-glass-lens class="glass-btn glass-btn-primary whitespace-nowrap px-3.5 py-2 text-xs xl:text-sm">
+                    <a href="{{ route('union.cases.index') }}" data-glass-lens class="glass-btn glass-btn-primary whitespace-nowrap px-4 py-2 text-xs xl:text-sm">
                         <x-icon name="inbox" class="h-4 w-4 shrink-0" />
-                        <span>{{ auth()->user()->isIndependentOversight() ? 'Oversight Inbox' : 'Union Inbox' }}</span>
+                        <span>{{ auth()->user()->isIndependentOversight() ? 'Open Oversight Workspace' : 'Open Union Workspace' }}</span>
                     </a>
-                    @if(auth()->user()->isUnionLead())
-                        <a href="{{ route('union.cms.edit') }}" class="whitespace-nowrap rounded-xl border border-slate-300/60 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-white transition" title="Portal CMS & UI/UX">
-                            CMS
-                        </a>
-                        <a href="{{ route('union.team.index') }}" class="whitespace-nowrap rounded-xl border border-slate-300/60 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-white transition" title="Team & Invites">
-                            Team
-                        </a>
-                    @endif
-                    <a href="{{ route('profile.edit') }}" class="whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold text-adaptive-muted hover:bg-white/40 transition">
-                        Profile
-                    </a>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 transition">
-                            Sign out
-                        </button>
-                    </form>
                 </div>
                 @endauth
 

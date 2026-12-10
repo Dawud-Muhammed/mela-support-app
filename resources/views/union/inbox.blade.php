@@ -2,38 +2,23 @@
     $user = auth()->user();
     $isOversight = $user->isIndependentOversight();
 @endphp
-<x-portal-layout :title="$isOversight ? 'Independent Oversight Inbox' : 'Students’ Union Inbox'">
+<x-union-layout :title="$isOversight ? 'Oversight Case Inbox' : 'Students’ Union Inbox'" :subtitle="$isOversight ? 'Independent BiT Oversight' : 'BiT Students’ Union Casework'">
     <div class="space-y-6">
         <!-- Workspace Header -->
         <div class="glass-card rounded-[2rem] p-6 sm:p-8">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.2em] text-adaptive-muted">
-                        {{ $isOversight ? 'Independent BiT Oversight' : 'BiT Students’ Union Casework' }}
-                    </p>
-                    <h1 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                        {{ $isOversight ? 'Oversight Case Inbox' : 'Students’ Union Inbox' }}
-                    </h1>
-                    <p class="mt-1 text-sm text-adaptive-muted">
-                        Signed in as <strong>{{ $user->name }}</strong> ({{ $user->roleLabel() }})
-                        @if($user->isUnionStaff() && !$user->canViewSensitiveCases())
-                            · <span class="text-amber-700 font-semibold">Sensitive cases restricted to Union Leads</span>
-                        @endif
-                    </p>
-                </div>
-
-                @if($user->isUnionLead())
-                    <div class="flex flex-wrap gap-2.5">
-                        <a href="{{ route('union.cms.edit') }}" data-glass-lens class="glass-btn glass-btn-tinted px-4 py-2.5 text-xs sm:text-sm">
-                            <x-icon name="sliders" class="h-4 w-4" />
-                            <span>CMS &amp; UI/UX</span>
-                        </a>
-                        <a href="{{ route('union.team.index') }}" data-glass-lens class="glass-btn glass-btn-primary px-4 py-2.5 text-xs sm:text-sm">
-                            <x-icon name="users" class="h-4 w-4" />
-                            <span>Team &amp; Invites</span>
-                        </a>
-                    </div>
-                @endif
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[0.2em] text-adaptive-muted">
+                    {{ $isOversight ? 'Independent BiT Oversight' : 'BiT Students’ Union Casework' }}
+                </p>
+                <h1 class="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                    {{ $isOversight ? 'Oversight Case Inbox' : 'Students’ Union Inbox' }}
+                </h1>
+                <p class="mt-1 text-sm text-adaptive-muted">
+                    Signed in as <strong>{{ $user->name }}</strong> ({{ $user->roleLabel() }})
+                    @if($user->isUnionStaff() && !$user->canViewSensitiveCases())
+                        · <span class="text-amber-700 font-semibold">Sensitive cases restricted to Union Leads</span>
+                    @endif
+                </p>
             </div>
 
             <!-- Casework Metrics Strip -->
@@ -211,4 +196,4 @@
             @endif
         </div>
     </div>
-</x-portal-layout>
+</x-union-layout>

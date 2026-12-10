@@ -1,4 +1,4 @@
-<x-portal-layout title="My Profile">
+<x-union-layout title="My Profile" subtitle="Reviewer account and password settings">
     <div class="mx-auto max-w-3xl space-y-6">
         <div class="glass-card rounded-[2rem] p-6 sm:p-8">
             <a href="{{ route('union.cases.index') }}" class="text-xs font-bold uppercase tracking-wider text-sky-700 hover:underline">← Back to Inbox</a>
@@ -66,4 +66,4 @@
             </div>
         </div>
     </div>
-</x-portal-layout>
+</x-union-layout>

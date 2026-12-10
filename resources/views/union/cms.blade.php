@@ -1,4 +1,4 @@
-<x-portal-layout title="Portal CMS & UI/UX">
+<x-union-layout title="Portal CMS & UI/UX" subtitle="Branding, Liquid Glass theme, contacts, categories, and Telegram">
     <div class="space-y-6" x-data="{ tab: 'brand' }">
         <!-- CMS Header -->
         <div class="glass-card rounded-[2rem] p-6 sm:p-8">
@@ -332,4 +332,4 @@
             </div>
         </section>
     </div>
-</x-portal-layout>
+</x-union-layout>
