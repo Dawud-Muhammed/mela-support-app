@@ -1,35 +1,50 @@
-@props(['align' => 'right', 'width' => '48', 'contentClasses' => 'py-1 bg-white'])
+@props(['align' => 'right', 'width' => '48', 'contentClasses' => '', 'triggerClasses' => 'button-secondary'])
 
 @php
-$alignmentClasses = match ($align) {
-    'left' => 'ltr:origin-top-left rtl:origin-top-right start-0',
-    'top' => 'origin-top',
-    default => 'ltr:origin-top-right rtl:origin-top-left end-0',
-};
-
-$width = match ($width) {
-    '48' => 'w-48',
-    default => $width,
-};
+    $alignmentClasses = match ($align) {
+        'left' => 'start-0',
+        'top' => 'start-1/2 -translate-x-1/2',
+        default => 'end-0',
+    };
+    $widthClass = $width === '48' ? 'w-48' : $width;
 @endphp
 
-<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false">
-    <div @click="open = ! open">
+<div
+    class="relative"
+    x-data="{
+        open: false,
+        close(restoreFocus = false) {
+            if (!this.open) return
+            this.open = false
+            if (restoreFocus) this.$refs.trigger.focus()
+        }
+    }"
+    x-id="['dropdown-content']"
+    @click.outside="close()"
+    @keydown.escape="if (open) { $event.stopPropagation(); close(true) }"
+    @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) close()"
+    @close.stop="close(true)"
+>
+    <button
+        x-ref="trigger"
+        type="button"
+        class="{{ $triggerClasses }}"
+        @click="open = !open"
+        aria-expanded="false"
+        :aria-expanded="open.toString()"
+        :aria-controls="$id('dropdown-content')"
+    >
         {{ $trigger }}
-    </div>
+    </button>
 
-    <div x-show="open"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition ease-in duration-75"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 mt-2 {{ $width }} rounded-md shadow-lg {{ $alignmentClasses }}"
-            style="display: none;"
-            @click="open = false">
-        <div class="rounded-md ring-1 ring-black ring-opacity-5 {{ $contentClasses }}">
-            {{ $content }}
-        </div>
+    <div
+        x-cloak
+        x-show="open"
+        x-transition.opacity.duration.120ms
+        :id="$id('dropdown-content')"
+        class="panel absolute z-50 mt-2 max-w-[calc(100vw-2rem)] p-1.5 shadow-lg {{ $widthClass }} {{ $alignmentClasses }} {{ $contentClasses }}"
+        @click="if ($event.target.closest('a, button')) close()"
+    >
+        {{ $content }}
     </div>
 </div>

@@ -1,334 +1,290 @@
-<x-union-layout title="Portal CMS & UI/UX" subtitle="Branding, Liquid Glass theme, contacts, categories, and Telegram">
-    <div class="space-y-6" x-data="{ tab: 'brand' }">
-        <!-- CMS Header -->
-        <div class="glass-card rounded-[2rem] p-6 sm:p-8">
-            <div class="flex flex-wrap items-center justify-between gap-4">
+@php
+    $tabs = [
+        'brand' => ['Appearance', 'sliders'],
+        'copy' => ['Portal copy', 'book'],
+        'contacts' => ['Contacts', 'phone'],
+        'categories' => ['Categories', 'inbox'],
+        'telegram' => ['Telegram', 'shield'],
+    ];
+    $brandFields = ['site_name', 'campus_name', 'portal_subtitle', 'theme_preset', 'primary_color', 'accent_color', 'highlight_color', 'surface_mode', 'glass_intensity', 'motion_preset', 'enable_webgl_glass', 'logo_upload', 'reset_logo'];
+    $telegramFields = ['telegram_enabled', 'telegram_union_chat_id', 'telegram_independent_chat_id'];
+    $recordWithError = old('_cms_record');
+    $settingsHaveErrors = $errors->any() && $recordWithError === 'settings';
+    $errorTab = match (true) {
+        str_starts_with((string) $recordWithError, 'contact-') => 'contacts',
+        str_starts_with((string) $recordWithError, 'category-') => 'categories',
+        $settingsHaveErrors && $errors->hasAny($brandFields) => 'brand',
+        $settingsHaveErrors && $errors->hasAny($telegramFields) => 'telegram',
+        $settingsHaveErrors => 'copy',
+        default => null,
+    };
+@endphp
+<x-union-layout title="Portal settings">
+    <div class="space-y-5" x-data="{
+        tab: @js($errorTab ?? 'brand'),
+        init() {
+            const section = window.location.hash.slice(1)
+            if (!@js($errorTab) && ['brand', 'copy', 'contacts', 'categories', 'telegram'].includes(section)) this.tab = section
+        },
+        open(section) {
+            this.tab = section
+            window.history.replaceState(null, '', '#' + section)
+        },
+        keepTab(event) {
+            event.target.action = event.target.action.split('#')[0] + '#' + this.tab
+        }
+    }" @submit="keepTab($event)">
+        <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Portal settings</h1>
+                <p class="mt-2 text-sm text-muted">Edit the public portal’s appearance, content, directories, and alerts.</p>
+            </div>
+            <a href="{{ route('landing') }}" target="_blank" rel="noopener" class="button-secondary shrink-0 self-start sm:self-auto">
+                Preview portal <x-icon name="arrow-right" class="h-4 w-4 -rotate-45" />
+            </a>
+        </header>
+
+        <nav class="panel flex flex-wrap gap-1.5 p-2" aria-label="Portal settings sections">
+            @foreach ($tabs as $key => [$label, $icon])
+                <button type="button" class="flex min-h-11 items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-sm font-semibold transition-colors hover:bg-[var(--surface-subtle)]" :class="tab === '{{ $key }}' ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'text-muted'" :aria-pressed="tab === '{{ $key }}'" aria-controls="{{$key}}-section" @click="open('{{ $key }}')">
+                    <x-icon :name="$icon" class="h-4 w-4 shrink-0" />
+                    {{ $label }}
+                </button>
+            @endforeach
+        </nav>
+
+        @if($errors->any())
+            <div class="notice notice-error" role="alert">
+                <x-icon name="shield-alert" class="h-5 w-5 shrink-0" />
                 <div>
-                    <a href="{{ route('union.cases.index') }}" class="text-xs font-bold uppercase tracking-wider text-sky-700 hover:underline">← Back to Union Inbox</a>
-                    <h1 class="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Portal CMS &amp; UI/UX Studio</h1>
-                    <p class="mt-1 text-sm text-adaptive-muted">
-                        Adjust branding, logo, Liquid Glass theme &amp; motion, hero copy, urgent BiT contacts, categories, and Telegram alerts.
-                    </p>
-                </div>
-                <a href="{{ route('landing') }}" target="_blank" class="glass-btn glass-btn-tinted px-4 py-2.5 text-xs sm:text-sm">
-                    Preview Homepage →
-                </a>
-            </div>
-
-            <div class="mt-5 overflow-x-auto pb-1">
-                <div class="glass-tabs" data-glass-tabs>
-                    <div class="glass-tab-indicator" aria-hidden="true"></div>
-                    <button type="button" class="glass-tab" :data-active="tab === 'brand' ? 'true' : 'false'" @click="tab = 'brand'">Brand, Theme &amp; Motion</button>
-                    <button type="button" class="glass-tab" :data-active="tab === 'copy' ? 'true' : 'false'" @click="tab = 'copy'">Hero &amp; Site Copy</button>
-                    <button type="button" class="glass-tab" :data-active="tab === 'contacts' ? 'true' : 'false'" @click="tab = 'contacts'">Urgent &amp; Independent Contacts</button>
-                    <button type="button" class="glass-tab" :data-active="tab === 'categories' ? 'true' : 'false'" @click="tab = 'categories'">Categories</button>
-                    <button type="button" class="glass-tab" :data-active="tab === 'telegram' ? 'true' : 'false'" @click="tab = 'telegram'">Telegram Alerts</button>
+                    <p class="font-bold">Review the highlighted settings.</p>
+                    <ul class="mt-1 list-disc space-y-0.5 pl-4">
+                        @foreach ($errors->all() as $message)
+                            <li>{{ $message }}</li>
+                        @endforeach
+                    </ul>
                 </div>
             </div>
-        </div>
+        @endif
 
-        <!-- Settings Form (Brand, Copy, Telegram) -->
-        <form action="{{ route('union.cms.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6" x-show="tab === 'brand' || tab === 'copy' || tab === 'telegram'">
+        <form action="{{ route('union.cms.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4" x-show="['brand', 'copy', 'telegram'].includes(tab)" novalidate>
             @csrf
             @method('PATCH')
+            <input type="hidden" name="_cms_record" value="settings">
 
-            <!-- Tab: Brand, Theme & Motion -->
-            <section class="glass-card rounded-[2rem] p-6 sm:p-8" x-show="tab === 'brand'">
-                <div class="surface-readable rounded-2xl p-6 text-slate-900 space-y-6">
-                    <h2 class="text-lg font-bold">Brand Identity, Logo &amp; Liquid Glass UI</h2>
-
-                    <div class="grid gap-5 md:grid-cols-3">
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Site Name</label>
-                            <input type="text" name="site_name" value="{{ old('site_name', $settings['site_name']) }}" required class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Campus Name</label>
-                            <input type="text" name="campus_name" value="{{ old('campus_name', $settings['campus_name']) }}" required class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Portal Subtitle</label>
-                            <input type="text" name="portal_subtitle" value="{{ old('portal_subtitle', $settings['portal_subtitle']) }}" required class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
+            <section id="brand-section" class="panel divide-y divide-[var(--line)]" x-show="tab === 'brand'" aria-labelledby="appearance-heading">
+                <div class="space-y-4 p-4 sm:p-6">
+                    <div>
+                        <h2 id="appearance-heading" class="text-lg font-bold tracking-tight">Brand identity</h2>
+                        <p class="mt-1 text-sm text-muted">Set the name and logo displayed in the portal header.</p>
                     </div>
-
-                    <!-- Logo Upload -->
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-center gap-5">
-                        <x-brand-logo class="h-14 w-14" />
-                        <div class="flex-1 min-w-[200px]">
-                            <label class="block text-sm font-bold text-slate-800">Custom Portal Logo (PNG, JPG, WebP up to 512 KB)</label>
-                            <input type="file" name="logo_upload" accept="image/png,image/jpeg,image/webp" class="mt-1.5 block text-xs text-slate-600">
-                            <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-600">
-                                <input type="checkbox" name="reset_logo" value="1" class="rounded border-slate-300">
-                                <span>Reset to default BiT shield emblem</span>
+                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        @foreach (['site_name' => ['Site name', 80], 'campus_name' => ['Campus name', 120], 'portal_subtitle' => ['Portal subtitle', 120]] as $name => [$label, $limit])
+                            @includeIsolated('union.cms-field', ['name' => $name, 'label' => $label, 'value' => old($name, $settings[$name]), 'limit' => $limit, 'required' => true, 'showErrors' => $settingsHaveErrors])
+                        @endforeach
+                    </div>
+                    <div class="flex flex-col gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3.5 sm:flex-row sm:items-start sm:gap-4">
+                        <x-brand-logo class="h-12 w-12 shrink-0" />
+                        <div class="min-w-0 flex-1">
+                            <label for="portal-logo" class="field-label mb-1.5">Custom portal logo</label>
+                            <input id="portal-logo" type="file" name="logo_upload" accept="image/png,image/jpeg,image/webp" class="field-control" aria-describedby="portal-logo-hint @error('logo_upload') portal-logo-error @enderror" @error('logo_upload') aria-invalid="true" @enderror>
+                            <p id="portal-logo-hint" class="mt-1.5 text-xs text-muted">PNG, JPEG, or WebP up to 512 KB.</p>
+                            <x-input-error id="portal-logo-error" class="mt-1.5" :messages="$errors->get('logo_upload')" />
+                            <label class="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                                <input type="checkbox" name="reset_logo" value="1" @checked(old('reset_logo'))>
+                                Restore default logo
                             </label>
                         </div>
                     </div>
-
-                    <!-- Theme & Colors -->
-                    <div class="grid gap-5 md:grid-cols-4">
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Theme Preset</label>
-                            <select name="theme_preset" class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                                <option value="sapphire_gold" @selected($settings['theme_preset'] === 'sapphire_gold')>BiT Sapphire &amp; Gold</option>
-                                <option value="tana_emerald" @selected($settings['theme_preset'] === 'tana_emerald')>Tana Emerald &amp; Amber</option>
-                                <option value="crimson_obsidian" @selected($settings['theme_preset'] === 'crimson_obsidian')>Crimson Alert &amp; Gold</option>
-                                <option value="custom" @selected($settings['theme_preset'] === 'custom')>Custom Hex Palette</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Primary Color</label>
-                            <input type="color" name="primary_color" value="{{ old('primary_color', $settings['primary_color']) }}" class="mt-1.5 h-10 w-full rounded-xl border-slate-300 p-1">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Accent Color</label>
-                            <input type="color" name="accent_color" value="{{ old('accent_color', $settings['accent_color']) }}" class="mt-1.5 h-10 w-full rounded-xl border-slate-300 p-1">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Highlight Color</label>
-                            <input type="color" name="highlight_color" value="{{ old('highlight_color', $settings['highlight_color']) }}" class="mt-1.5 h-10 w-full rounded-xl border-slate-300 p-1">
-                        </div>
+                </div>
+                <div class="space-y-4 p-4 sm:p-6">
+                    <div>
+                        <h3 class="text-base font-bold">Theme and motion</h3>
+                        <p class="mt-1 text-sm text-muted">Custom colors apply when Custom palette is selected.</p>
                     </div>
-
-                    <div class="grid gap-5 md:grid-cols-3">
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Surface Mode</label>
-                            <select name="surface_mode" class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                                <option value="light_glass" @selected($settings['surface_mode'] === 'light_glass')>Daylight Frosted Glass</option>
-                                <option value="deep_glass" @selected($settings['surface_mode'] === 'deep_glass')>Midnight Deep Glass</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Glass Refraction Intensity</label>
-                            <select name="glass_intensity" class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                                <option value="subtle" @selected($settings['glass_intensity'] === 'subtle')>Subtle (High Opacity)</option>
-                                <option value="balanced" @selected($settings['glass_intensity'] === 'balanced')>Balanced</option>
-                                <option value="bold" @selected($settings['glass_intensity'] === 'bold')>Bold Translucent</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Motion Preset</label>
-                            <select name="motion_preset" class="mt-1.5 w-full rounded-xl border-slate-300 text-sm">
-                                <option value="full" @selected($settings['motion_preset'] === 'full')>Full Spring &amp; WebGL</option>
-                                <option value="gentle" @selected($settings['motion_preset'] === 'gentle')>Gentle</option>
-                                <option value="minimal" @selected($settings['motion_preset'] === 'minimal')>Minimal / Reduced</option>
-                            </select>
-                        </div>
+                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        @includeIsolated('union.cms-field', ['name' => 'theme_preset', 'label' => 'Color palette', 'value' => old('theme_preset', $settings['theme_preset']), 'options' => ['sapphire_gold' => 'Mela Indigo', 'tana_emerald' => 'Tana Emerald & Amber', 'crimson_obsidian' => 'Crimson Alert & Gold', 'custom' => 'Custom palette'], 'showErrors' => $settingsHaveErrors])
+                        @foreach (['primary_color' => 'Primary color', 'accent_color' => 'Accent color', 'highlight_color' => 'Highlight color'] as $name => $label)
+                            @includeIsolated('union.cms-field', ['name' => $name, 'label' => $label, 'value' => old($name, $settings[$name]), 'type' => 'color', 'showErrors' => $settingsHaveErrors])
+                        @endforeach
                     </div>
-
-                    <label class="inline-flex items-center gap-2.5 text-sm font-semibold text-slate-800">
-                        <input type="checkbox" name="enable_webgl_glass" value="1" @checked(($settings['enable_webgl_glass'] ?? '1') === '1') class="rounded border-slate-300">
-                        <span>Enable WebGL2 optical glass lens shader (automatically falls back when unsupported)</span>
+                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        @foreach ([
+                            'surface_mode' => ['Appearance', ['light_glass' => 'Light', 'deep_glass' => 'Dark']],
+                            'glass_intensity' => ['Accent lighting strength', ['subtle' => 'Subtle', 'balanced' => 'Balanced', 'bold' => 'Bold']],
+                            'motion_preset' => ['Motion', ['full' => 'Standard', 'gentle' => 'Gentle', 'minimal' => 'Minimal']],
+                        ] as $name => [$label, $options])
+                            @includeIsolated('union.cms-field', ['name' => $name, 'label' => $label, 'value' => old($name, $settings[$name]), 'options' => $options, 'showErrors' => $settingsHaveErrors])
+                        @endforeach
+                    </div>
+                    <input type="hidden" name="enable_webgl_glass" value="0">
+                    <label class="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--line)] p-3 transition-colors hover:bg-[var(--surface-subtle)]">
+                        <input type="checkbox" name="enable_webgl_glass" value="1" @checked(old('enable_webgl_glass', $settings['enable_webgl_glass']) === '1') class="mt-0.5 shrink-0">
+                        <span>
+                            <span class="block text-sm font-semibold">Ambient accent lighting</span>
+                            <span class="block text-xs text-muted">Show decorative color behind the portal’s home page header.</span>
+                        </span>
                     </label>
                 </div>
             </section>
 
-            <!-- Tab: Hero & Copy -->
-            <section class="glass-card rounded-[2rem] p-6 sm:p-8" x-show="tab === 'copy'" x-cloak>
-                <div class="surface-readable rounded-2xl p-6 text-slate-900 space-y-5">
-                    <h2 class="text-lg font-bold">Homepage Hero, Workflow Steps &amp; Independent Path Copy</h2>
-
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Hero Badge</label>
-                            <input type="text" name="hero_badge" value="{{ old('hero_badge', $settings['hero_badge']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Footer Note</label>
-                            <input type="text" name="footer_note" value="{{ old('footer_note', $settings['footer_note']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
+            <section id="copy-section" class="panel divide-y divide-[var(--line)]" x-show="tab === 'copy'" x-cloak aria-labelledby="copy-heading">
+                <div class="space-y-4 p-4 sm:p-6">
+                    <h2 id="copy-heading" class="text-lg font-bold tracking-tight">Home page content</h2>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        @foreach ([
+                            ['hero_badge', 'Headline label', 'text', 100, ''], ['footer_note', 'Footer note', 'text', 180, ''],
+                            ['hero_title', 'Main headline', 'text', 160, 'sm:col-span-2'], ['hero_subtitle', 'Introduction', 'textarea', 500, 'sm:col-span-2'],
+                            ['primary_cta_label', 'Report button label', 'text', 50, ''], ['secondary_cta_label', 'Track button label', 'text', 50, ''],
+                            ['urgent_cta_label', 'Urgent help button label', 'text', 50, ''], ['independent_cta_label', 'Independent path button label', 'text', 60, ''],
+                        ] as [$name, $label, $type, $limit, $width])
+                            @includeIsolated('union.cms-field', ['name' => $name, 'label' => $label, 'value' => old($name, $settings[$name]), 'type' => $type, 'limit' => $limit, 'width' => $width, 'required' => true, 'showErrors' => $settingsHaveErrors])
+                        @endforeach
                     </div>
-
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Hero Headline</label>
-                        <input type="text" name="hero_title" value="{{ old('hero_title', $settings['hero_title']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Hero Subheadline</label>
-                        <textarea name="hero_subtitle" rows="3" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">{{ old('hero_subtitle', $settings['hero_subtitle']) }}</textarea>
-                    </div>
-
-                    <div class="grid gap-4 md:grid-cols-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600">Primary CTA</label>
-                            <input type="text" name="primary_cta_label" value="{{ old('primary_cta_label', $settings['primary_cta_label']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600">Secondary CTA</label>
-                            <input type="text" name="secondary_cta_label" value="{{ old('secondary_cta_label', $settings['secondary_cta_label']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600">Urgent Help CTA</label>
-                            <input type="text" name="urgent_cta_label" value="{{ old('urgent_cta_label', $settings['urgent_cta_label']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600">Independent Path CTA</label>
-                            <input type="text" name="independent_cta_label" value="{{ old('independent_cta_label', $settings['independent_cta_label']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                    </div>
-
-                    <div class="grid gap-4 md:grid-cols-3">
-                        @for($i = 1; $i <= 3; $i++)
-                            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
-                                <label class="block text-xs font-bold text-slate-600">Step {{ $i }} Title</label>
-                                <input type="text" name="how_step_{{ $i }}_title" value="{{ old("how_step_{$i}_title", $settings["how_step_{$i}_title"]) }}" required class="w-full rounded-lg border-slate-300 text-xs">
-                                <label class="block text-xs font-bold text-slate-600">Step {{ $i }} Description</label>
-                                <textarea name="how_step_{{ $i }}_body" rows="3" required class="w-full rounded-lg border-slate-300 text-xs">{{ old("how_step_{$i}_body", $settings["how_step_{$i}_body"]) }}</textarea>
-                            </div>
+                </div>
+                <div class="space-y-4 p-4 sm:p-6">
+                    <h3 class="text-base font-bold">How it works</h3>
+                    <div class="grid gap-4 xl:grid-cols-3">
+                        @for ($step = 1; $step <= 3; $step++)
+                            <fieldset class="min-w-0 space-y-3 rounded-xl border border-[var(--line)] p-3.5">
+                                <legend class="px-1.5 text-sm font-bold">Step {{ $step }}</legend>
+                                @foreach ([['title', 'Title', 'text', 80], ['body', 'Description', 'textarea', 280]] as [$suffix, $label, $type, $limit])
+                                    @php($name = "how_step_{$step}_{$suffix}")
+                                    @includeIsolated('union.cms-field', ['name' => $name, 'label' => $label, 'value' => old($name, $settings[$name]), 'type' => $type, 'limit' => $limit, 'required' => true, 'showErrors' => $settingsHaveErrors])
+                                @endforeach
+                            </fieldset>
                         @endfor
                     </div>
-
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600">Independent Oversight Banner Title</label>
-                            <input type="text" name="independent_banner_title" value="{{ old('independent_banner_title', $settings['independent_banner_title']) }}" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600">Independent Oversight Banner Body</label>
-                            <textarea name="independent_banner_body" rows="2" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">{{ old('independent_banner_body', $settings['independent_banner_body']) }}</textarea>
-                        </div>
-                    </div>
+                </div>
+                <div class="space-y-4 p-4 sm:p-6">
+                    <h3 class="text-base font-bold">Independent oversight banner</h3>
+                    @includeIsolated('union.cms-field', ['name' => 'independent_banner_title', 'label' => 'Banner title', 'value' => old('independent_banner_title', $settings['independent_banner_title']), 'limit' => 120, 'required' => true, 'showErrors' => $settingsHaveErrors])
+                    @includeIsolated('union.cms-field', ['name' => 'independent_banner_body', 'label' => 'Banner message', 'value' => old('independent_banner_body', $settings['independent_banner_body']), 'type' => 'textarea', 'limit' => 500, 'required' => true, 'showErrors' => $settingsHaveErrors])
                 </div>
             </section>
 
-            <!-- Tab: Telegram Alerts -->
-            <section class="glass-card rounded-[2rem] p-6 sm:p-8" x-show="tab === 'telegram'" x-cloak>
-                <div class="surface-readable rounded-2xl p-6 text-slate-900 space-y-5">
-                    <h2 class="text-lg font-bold">Generic Telegram Group Alerting</h2>
-                    <p class="text-xs text-slate-600">
-                        Only generic case references and categories are sent to the approved private group. Report text, identities, locations, attachments, and access codes always remain inside Mela Support.
-                    </p>
-
-                    <label class="inline-flex items-center gap-2.5 text-sm font-semibold text-slate-800">
-                        <input type="checkbox" name="telegram_enabled" value="1" @checked(($settings['telegram_enabled'] ?? '1') === '1') class="rounded border-slate-300">
-                        <span>Send generic Telegram alert when a new routine report arrives</span>
-                    </label>
-
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Approved Union Group Chat ID</label>
-                            <input type="text" name="telegram_union_chat_id" value="{{ old('telegram_union_chat_id', $settings['telegram_union_chat_id']) }}" placeholder="Defaults to TELEGRAM_UNION_CHAT_ID env" class="mt-1.5 w-full rounded-xl border-slate-300 font-mono text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Independent Oversight Chat ID (Optional)</label>
-                            <input type="text" name="telegram_independent_chat_id" value="{{ old('telegram_independent_chat_id', $settings['telegram_independent_chat_id']) }}" placeholder="Optional separate oversight chat" class="mt-1.5 w-full rounded-xl border-slate-300 font-mono text-sm">
-                        </div>
-                    </div>
+            <section id="telegram-section" class="panel space-y-4 p-4 sm:p-6" x-show="tab === 'telegram'" x-cloak aria-labelledby="telegram-heading">
+                <div>
+                    <h2 id="telegram-heading" class="text-lg font-bold tracking-tight">Telegram alerts</h2>
+                    <p class="mt-1 text-sm text-muted">The approved private group receives a generic alert with the case reference and category. Report details remain in Mela Support.</p>
+                </div>
+                <input type="hidden" name="telegram_enabled" value="0">
+                <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-[var(--line)] p-3 text-sm font-semibold transition-colors hover:bg-[var(--surface-subtle)]">
+                    <input type="checkbox" name="telegram_enabled" value="1" @checked(old('telegram_enabled', $settings['telegram_enabled']) === '1')>
+                    Send a generic alert when a routine report arrives
+                </label>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    @foreach (['telegram_union_chat_id' => 'Approved Union group chat ID', 'telegram_independent_chat_id' => 'Independent Oversight group chat ID (optional)'] as $name => $label)
+                        @includeIsolated('union.cms-field', ['name' => $name, 'label' => $label, 'value' => old($name, $settings[$name]), 'limit' => 64, 'showErrors' => $settingsHaveErrors])
+                    @endforeach
                 </div>
             </section>
 
             <div class="flex justify-end">
-                <button type="submit" data-glass-lens class="glass-btn glass-btn-primary px-7 py-3 text-sm">Save All UI/UX &amp; CMS Settings</button>
+                <button type="submit" class="button-primary w-full sm:w-auto">Save portal settings</button>
             </div>
         </form>
 
-        <!-- Separate Telegram Test Form -->
-        <div class="glass-card rounded-[2rem] p-6" x-show="tab === 'telegram'" x-cloak>
-            <div class="surface-readable rounded-2xl p-5 text-slate-900 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <p class="text-sm font-bold">Verify Telegram Bot Connection</p>
-                    <p class="text-xs text-slate-500">Sends a test ping using `TELEGRAM_BOT_TOKEN` to the configured Union group chat ID.</p>
-                </div>
-                <form action="{{ route('union.cms.telegram.test') }}" method="POST">
-                    @csrf
-                    <button type="submit" class="glass-btn glass-btn-tinted px-4 py-2 text-xs font-bold">Send Test Telegram Ping</button>
-                </form>
+        <section class="panel flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6" x-show="tab === 'telegram'" x-cloak aria-labelledby="telegram-test-heading">
+            <div>
+                <h3 id="telegram-test-heading" class="text-base font-bold">Test the Telegram connection</h3>
+                <p class="mt-1 text-sm text-muted">Send a test notification to the saved Union group.</p>
             </div>
-        </div>
+            <form action="{{ route('union.cms.telegram.test') }}" method="POST" class="w-full sm:w-auto">
+                @csrf
+                <button type="submit" class="button-secondary w-full">Send test notification</button>
+            </form>
+        </section>
 
-        <!-- Tab: Urgent & Independent Contacts -->
-        <section class="glass-card rounded-[2rem] p-6 sm:p-8 space-y-6" x-show="tab === 'contacts'" x-cloak>
-            <div class="surface-readable rounded-2xl p-6 text-slate-900">
-                <h2 class="text-lg font-bold">Add Verified BiT Contact</h2>
-                <form action="{{ route('union.cms.contacts.store') }}" method="POST" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section id="contacts-section" class="space-y-5" x-show="tab === 'contacts'" x-cloak aria-labelledby="contacts-heading">
+            <div class="panel p-4 sm:p-6">
+                <h2 id="contacts-heading" class="text-lg font-bold tracking-tight">Add a campus contact</h2>
+                <form action="{{ route('union.cms.contacts.store') }}" method="POST" class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     @csrf
-                    <input type="text" name="title" placeholder="Contact Title *" required class="rounded-xl border-slate-300 text-sm">
-                    <input type="text" name="office" placeholder="BiT Office Name *" required class="rounded-xl border-slate-300 text-sm">
-                    <select name="pathway_type" class="rounded-xl border-slate-300 text-sm">
-                        <option value="urgent">Urgent Help Directory</option>
-                        <option value="independent_union_complaint">Independent BiT Path (Union Complaints)</option>
-                    </select>
-                    <input type="text" name="phone" placeholder="Phone number" class="rounded-xl border-slate-300 text-sm">
-                    <input type="email" name="email" placeholder="Official email" class="rounded-xl border-slate-300 text-sm">
-                    <input type="text" name="hours" placeholder="Hours (e.g. 24/7)" class="rounded-xl border-slate-300 text-sm">
-                    <input type="text" name="location" placeholder="Campus building / room" class="rounded-xl border-slate-300 text-sm sm:col-span-2">
-                    <button type="submit" class="glass-btn glass-btn-primary py-2.5 text-sm">Add Contact</button>
-                    <textarea name="description" rows="2" placeholder="Brief guidance for students..." class="rounded-xl border-slate-300 text-sm sm:col-span-3"></textarea>
-                </form>
-            </div>
-
-            <div class="space-y-3">
-                @foreach ($contacts as $contact)
-                    <div class="surface-readable rounded-2xl p-5 text-slate-900">
-                        <form action="{{ route('union.cms.contacts.update', $contact) }}" method="POST" class="grid gap-3 sm:grid-cols-3">
-                            @csrf
-                            @method('PATCH')
-                            <input type="text" name="title" value="{{ $contact->title }}" required class="rounded-xl border-slate-300 text-sm font-semibold">
-                            <input type="text" name="office" value="{{ $contact->office }}" required class="rounded-xl border-slate-300 text-sm">
-                            <select name="pathway_type" class="rounded-xl border-slate-300 text-sm">
-                                <option value="urgent" @selected($contact->pathway_type === 'urgent')>Urgent Help</option>
-                                <option value="independent_union_complaint" @selected($contact->pathway_type === 'independent_union_complaint')>Independent BiT Path</option>
-                            </select>
-                            <input type="text" name="phone" value="{{ $contact->phone }}" placeholder="Phone" class="rounded-xl border-slate-300 text-sm">
-                            <input type="text" name="location" value="{{ $contact->location }}" placeholder="Location" class="rounded-xl border-slate-300 text-sm">
-                            <input type="text" name="hours" value="{{ $contact->hours }}" placeholder="Hours" class="rounded-xl border-slate-300 text-sm">
-                            <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-1">
-                                <label class="inline-flex items-center gap-2 text-xs font-semibold">
-                                    <input type="checkbox" name="is_active" value="1" @checked($contact->is_active) class="rounded border-slate-300">
-                                    <span>Visible on portal</span>
-                                </label>
-                                <div class="flex gap-2">
-                                    <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save</button>
-                                </div>
-                            </div>
-                        </form>
-                        <form action="{{ route('union.cms.contacts.destroy', $contact) }}" method="POST" class="mt-2 text-right">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-xs font-bold text-rose-600 hover:underline">Delete contact</button>
-                        </form>
+                    <input type="hidden" name="_cms_record" value="contact-new">
+                    @includeIsolated('union.cms-contact-fields', ['contact' => null, 'formId' => 'contact-new', 'showContactErrors' => $recordWithError === 'contact-new'])
+                    <div class="flex justify-end sm:col-span-2 xl:col-span-3">
+                        <button type="submit" class="button-primary w-full sm:w-auto">Add contact</button>
                     </div>
-                @endforeach
+                </form>
+            </div>
+
+            <div class="panel">
+                <h3 class="px-4 py-4 text-lg font-bold tracking-tight sm:px-6">Campus directory</h3>
+                @forelse ($contacts as $contact)
+                    @php($formId = 'contact-'.$contact->id)
+                    <details class="group border-t border-[var(--line)]" @if($recordWithError === $formId) open @endif>
+                        <summary class="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 marker:hidden transition-colors hover:bg-[var(--surface-subtle)] focus-visible:-outline-offset-2 sm:px-6">
+                            <span class="min-w-0 break-words text-sm font-bold">{{ $contact->title }}</span>
+                            <span class="min-w-0 break-words text-xs text-muted">{{ $contact->office }}</span>
+                            @unless($contact->is_active) <span class="text-xs font-semibold text-muted">Hidden</span> @endunless
+                            <x-icon name="arrow-right" class="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" />
+                        </summary>
+                        <div class="px-4 pb-4 pt-2 sm:px-6 sm:pb-6">
+                            <form id="{{ $formId }}-update" action="{{ route('union.cms.contacts.update', $contact) }}" method="POST" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="_cms_record" value="{{ $formId }}">
+                                @includeIsolated('union.cms-contact-fields', ['contact' => $contact, 'formId' => $formId, 'showContactErrors' => $recordWithError === $formId])
+                                <input type="hidden" name="is_active" value="0">
+                                <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium sm:col-span-2 xl:col-span-3">
+                                    <input type="checkbox" name="is_active" value="1" @checked($recordWithError === $formId ? (bool) old('is_active') : $contact->is_active)>
+                                    Visible on portal
+                                </label>
+                            </form>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <button type="submit" form="{{ $formId }}-update" class="button-primary grow sm:grow-0">Save contact</button>
+                                <form action="{{ route('union.cms.contacts.destroy', $contact) }}" method="POST" class="grow sm:grow-0">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="button-urgent w-full">Delete contact</button>
+                                </form>
+                            </div>
+                        </div>
+                    </details>
+                @empty
+                    <p class="border-t border-[var(--line)] px-4 py-5 text-sm text-muted sm:px-6">No campus contacts have been added.</p>
+                @endforelse
             </div>
         </section>
 
-        <!-- Tab: Categories -->
-        <section class="glass-card rounded-[2rem] p-6 sm:p-8 space-y-6" x-show="tab === 'categories'" x-cloak>
-            <div class="surface-readable rounded-2xl p-6 text-slate-900">
-                <h2 class="text-lg font-bold">Add Report Category</h2>
-                <form action="{{ route('union.cms.categories.store') }}" method="POST" class="mt-4 grid gap-3 sm:grid-cols-3">
+        <section id="categories-section" class="space-y-5" x-show="tab === 'categories'" x-cloak aria-labelledby="categories-heading">
+            <div class="panel p-4 sm:p-6">
+                <h2 id="categories-heading" class="text-lg font-bold tracking-tight">Add a report category</h2>
+                <form action="{{ route('union.cms.categories.store') }}" method="POST" class="mt-4 grid gap-4 sm:grid-cols-2">
                     @csrf
-                    <input type="text" name="name" placeholder="Category name *" required class="rounded-xl border-slate-300 text-sm">
-                    <input type="text" name="description" placeholder="Short description" class="rounded-xl border-slate-300 text-sm sm:col-span-2">
-                    <label class="inline-flex items-center gap-2 text-xs font-semibold">
-                        <input type="checkbox" name="default_sensitive" value="1" class="rounded border-slate-300">
-                        <span>Restricted / sensitive by default</span>
-                    </label>
-                    <button type="submit" class="glass-btn glass-btn-primary py-2.5 text-sm sm:col-start-3">Add Category</button>
+                    <input type="hidden" name="_cms_record" value="category-new">
+                    @includeIsolated('union.cms-category-fields', ['category' => null, 'formId' => 'category-new', 'showCategoryErrors' => $recordWithError === 'category-new'])
+                    <div class="flex justify-end sm:col-span-2">
+                        <button type="submit" class="button-primary w-full sm:w-auto">Add category</button>
+                    </div>
                 </form>
             </div>
 
-            <div class="space-y-3">
-                @foreach ($categories as $category)
-                    <form action="{{ route('union.cms.categories.update', $category) }}" method="POST" class="surface-readable rounded-2xl p-4 text-slate-900 grid gap-3 sm:grid-cols-[1fr_1.5fr_auto]">
-                        @csrf
-                        @method('PATCH')
-                        <input type="text" name="name" value="{{ $category->name }}" required class="rounded-xl border-slate-300 text-sm font-semibold">
-                        <input type="text" name="description" value="{{ $category->description }}" class="rounded-xl border-slate-300 text-sm">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <label class="inline-flex items-center gap-1.5 text-xs font-semibold">
-                                <input type="checkbox" name="default_sensitive" value="1" @checked($category->default_sensitive) class="rounded border-slate-300">
-                                <span>Sensitive</span>
-                            </label>
-                            <label class="inline-flex items-center gap-1.5 text-xs font-semibold">
-                                <input type="checkbox" name="is_active" value="1" @checked($category->is_active) class="rounded border-slate-300">
-                                <span>Active</span>
-                            </label>
-                            <button type="submit" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white">Save</button>
-                        </div>
-                    </form>
-                @endforeach
+            <div class="panel">
+                <h3 class="px-4 py-4 text-lg font-bold tracking-tight sm:px-6">Report categories</h3>
+                @forelse ($categories as $category)
+                    @php($formId = 'category-'.$category->id)
+                    <details class="group border-t border-[var(--line)]" @if($recordWithError === $formId) open @endif>
+                        <summary class="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 marker:hidden transition-colors hover:bg-[var(--surface-subtle)] focus-visible:-outline-offset-2 sm:px-6">
+                            <span class="min-w-0 break-words text-sm font-bold">{{ $category->name }}</span>
+                            @if($category->default_sensitive) <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Sensitive</span> @endif
+                            @unless($category->is_active) <span class="text-xs font-semibold text-muted">Inactive</span> @endunless
+                            <x-icon name="arrow-right" class="ml-auto h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" />
+                        </summary>
+                        <form action="{{ route('union.cms.categories.update', $category) }}" method="POST" class="grid gap-4 px-4 pb-4 pt-2 sm:grid-cols-2 sm:px-6 sm:pb-6">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="_cms_record" value="{{ $formId }}">
+                            @includeIsolated('union.cms-category-fields', ['category' => $category, 'formId' => $formId, 'showCategoryErrors' => $recordWithError === $formId])
+                            <div class="flex justify-end sm:col-span-2">
+                                <button type="submit" class="button-primary w-full sm:w-auto">Save category</button>
+                            </div>
+                        </form>
+                    </details>
+                @empty
+                    <p class="border-t border-[var(--line)] px-4 py-5 text-sm text-muted sm:px-6">No report categories have been added.</p>
+                @endforelse
             </div>
         </section>
     </div>

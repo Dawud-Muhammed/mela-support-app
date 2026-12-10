@@ -1,7 +1,5 @@
-import './bootstrap';
-import './liquid-glass';
-
 import Alpine from 'alpinejs';
+import './evidence-upload';
 
 window.Alpine = Alpine;
 

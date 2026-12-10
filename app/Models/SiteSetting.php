@@ -57,18 +57,26 @@ class SiteSetting extends Model
         $defaults = self::defaults();
 
         try {
-            if (! Schema::hasTable('site_settings')) {
-                return $defaults;
-            }
-
             $stored = Cache::rememberForever('site_settings.all', function () {
-                return self::query()->pluck('value', 'key')->all();
+                return Schema::hasTable('site_settings')
+                    ? self::query()->pluck('value', 'key')->all()
+                    : null;
             });
 
-            return array_merge($defaults, array_filter($stored, fn ($v) => $v !== null));
+            return array_merge($defaults, array_filter($stored ?? [], fn ($v) => $v !== null));
         } catch (Throwable) {
             return $defaults;
         }
+    }
+
+    public static function portalPalette(array $settings): array
+    {
+        return match ($settings['theme_preset'] ?? 'sapphire_gold') {
+            'tana_emerald' => ['#064e3b', '#10b981', '#f59e0b'],
+            'crimson_obsidian' => ['#881337', '#f43f5e', '#fbbf24'],
+            'custom' => [$settings['primary_color'], $settings['accent_color'], $settings['highlight_color']],
+            default => ['#5246cc', '#a09aff', '#76c9f2'],
+        };
     }
 
     public static function getValue(string $key, mixed $default = null): mixed

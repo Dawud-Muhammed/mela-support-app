@@ -1,181 +1,166 @@
-@props(['title' => null, 'noindex' => false])
+@props(['title' => null, 'noindex' => false, 'showStatus' => true])
+
 @php
     $settings = $siteSettings ?? \App\Models\SiteSetting::allSettings();
-    $preset = $settings['theme_preset'] ?? 'sapphire_gold';
-    $palette = match ($preset) {
-        'tana_emerald' => ['#064e3b', '#10b981', '#f59e0b'],
-        'crimson_obsidian' => ['#881337', '#f43f5e', '#fbbf24'],
-        'sapphire_gold' => ['#0f296b', '#0ea5e9', '#f59e0b'],
-        default => [
-            $settings['primary_color'] ?? '#0f296b',
-            $settings['accent_color'] ?? '#0ea5e9',
-            $settings['highlight_color'] ?? '#f59e0b',
-        ],
-    };
-    $surfaceMode = $settings['surface_mode'] ?? 'light_glass';
-    $glassIntensity = $settings['glass_intensity'] ?? 'balanced';
-    $motionPreset = $settings['motion_preset'] ?? 'full';
-    $webglEnabled = ($settings['enable_webgl_glass'] ?? '1') === '1' ? '1' : '0';
+    [$primary, $accent, $highlight] = \App\Models\SiteSetting::portalPalette($settings);
     $pageTitle = $title ? "{$title} · {$settings['site_name']}" : "{$settings['site_name']} · {$settings['campus_name']}";
-    $shouldNoIndex = $noindex || request()->is('union*', 'profile*');
+    $isIndependent = request()->routeIs('report.independent') || (request()->routeIs('report.create') && request()->query('pathway') === 'independent');
+    $navigation = [
+        ['landing', 'Home', 'home', request()->routeIs('landing')],
+        ['report.create', $settings['primary_cta_label'], 'plus', ! $isIndependent && request()->routeIs('report.create', 'report.receipt')],
+        ['track.form', $settings['secondary_cta_label'], 'search', request()->routeIs('track.*')],
+        ['report.independent', 'Independent oversight', 'shield', $isIndependent],
+    ];
 @endphp
 <!doctype html>
 <html
     lang="en"
-    data-surface-mode="{{ $surfaceMode }}"
-    data-glass-intensity="{{ $glassIntensity }}"
-    data-motion-preset="{{ $motionPreset }}"
-    data-webgl-enabled="{{ $webglEnabled }}"
-    data-glass-mode="fallback"
-    style="--bit-primary: {{ $palette[0] }}; --bit-accent: {{ $palette[1] }}; --bit-highlight: {{ $palette[2] }};"
+    data-theme-preset="{{ $settings['theme_preset'] }}"
+    data-surface-mode="{{ $settings['surface_mode'] }}"
+    data-glass-intensity="{{ $settings['glass_intensity'] }}"
+    data-motion-preset="{{ $settings['motion_preset'] }}"
+    data-ambient-light="{{ $settings['enable_webgl_glass'] }}"
+    style="--bit-primary: {{ $primary }}; --bit-accent: {{ $accent }}; --bit-highlight: {{ $highlight }};"
 >
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    @if($shouldNoIndex)
+    @if ($noindex || request()->is('union*', 'profile*'))
         <meta name="robots" content="noindex, nofollow, noarchive">
     @endif
     <title>{{ $pageTitle }}</title>
+    <link rel="icon" href="{{ asset('mela-logo.svg') }}" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen antialiased selection:bg-sky-500/20" x-data="{ mobileNav: false }">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
+<body class="flex min-h-screen flex-col antialiased">
+    <a href="#main-content" class="button-primary sr-only z-50 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to main content
     </a>
 
-    <!-- Adaptive Liquid Glass Backdrop -->
-    <div class="portal-backdrop-fallback fixed inset-0 -z-20 pointer-events-none" aria-hidden="true">
-        <div class="aurora-orb absolute -left-24 -top-24 h-96 w-96 rounded-full opacity-35 blur-3xl" style="background: var(--bit-accent);"></div>
-        <div class="aurora-orb-delayed absolute right-0 top-1/4 h-[28rem] w-[28rem] rounded-full opacity-25 blur-3xl" style="background: var(--bit-highlight);"></div>
-    </div>
-    <canvas id="liquid-glass-canvas" aria-hidden="true"></canvas>
+    <header
+        class="portal-header no-print"
+        x-data="{ open: false }"
+        @keydown.escape="if (open) { open = false; $refs.menuToggle.focus() }"
+        @click.outside="open = false"
+    >
+        <div class="portal-container portal-header-row">
+            <a href="{{ route('landing') }}" class="portal-brand">
+                <x-brand-logo class="h-10 w-10 shrink-0" />
+                <span class="min-w-0">
+                    <span class="block truncate text-base font-bold tracking-tight">{{ $settings['site_name'] }}</span>
+                    <span class="text-muted block truncate text-xs">{{ $settings['portal_subtitle'] }}</span>
+                </span>
+            </a>
 
-    <!-- Floating Liquid Glass Navbar -->
-    <header class="sticky top-0 z-40 px-4 pt-3 sm:px-6 lg:px-8 no-print">
-        <div class="mx-auto max-w-7xl">
-            <nav class="glass-nav flex items-center justify-between gap-4 rounded-2xl px-4 py-2.5 sm:px-6" aria-label="Primary navigation">
-                <a href="{{ route('landing') }}" class="flex items-center gap-3 min-w-0">
-                    <x-brand-logo class="h-10 w-10 shrink-0" />
-                    <div class="min-w-0">
-                        <p class="truncate text-sm font-bold tracking-tight sm:text-base">{{ $settings['site_name'] }}</p>
-                        <p class="truncate text-[11px] font-medium text-adaptive-muted">{{ $settings['portal_subtitle'] }}</p>
-                    </div>
-                </a>
-
-                <div class="hidden lg:flex items-center gap-1">
-                    <a href="{{ route('landing') }}" class="whitespace-nowrap rounded-xl px-3 py-2 text-xs xl:text-sm font-semibold transition hover:bg-white/50 {{ request()->routeIs('landing') ? 'bg-white/80 text-slate-950 shadow-sm' : '' }}">
-                        Home
-                    </a>
-                    <a href="{{ route('report.create') }}" class="whitespace-nowrap rounded-xl px-3 py-2 text-xs xl:text-sm font-semibold transition hover:bg-white/50 {{ request()->routeIs('report.create') ? 'bg-white/80 text-slate-950 shadow-sm' : '' }}">
-                        {{ $settings['primary_cta_label'] }}
-                    </a>
-                    <a href="{{ route('track.form') }}" class="whitespace-nowrap rounded-xl px-3 py-2 text-xs xl:text-sm font-semibold transition hover:bg-white/50 {{ request()->routeIs('track.*') ? 'bg-white/80 text-slate-950 shadow-sm' : '' }}">
-                        {{ $settings['secondary_cta_label'] }}
-                    </a>
-                    <a href="{{ route('urgent-help') }}" class="whitespace-nowrap rounded-xl px-3 py-2 text-xs xl:text-sm font-semibold text-rose-600 transition hover:bg-rose-500/10 {{ request()->routeIs('urgent-help') ? 'bg-rose-500/15' : '' }}">
-                        {{ $settings['urgent_cta_label'] }}
-                    </a>
-                    <a href="{{ route('report.independent') }}" class="whitespace-nowrap rounded-xl px-3 py-2 text-xs xl:text-sm font-semibold text-amber-700 transition hover:bg-amber-500/10 {{ request()->routeIs('report.independent') ? 'bg-amber-500/15' : '' }}">
-                        Independent Path
-                    </a>
-                </div>
-
-                @auth
-                <div class="hidden lg:flex items-center gap-2 shrink-0">
-                    <a href="{{ route('union.cases.index') }}" data-glass-lens class="glass-btn glass-btn-primary whitespace-nowrap px-4 py-2 text-xs xl:text-sm">
-                        <x-icon name="inbox" class="h-4 w-4 shrink-0" />
-                        <span>{{ auth()->user()->isIndependentOversight() ? 'Open Oversight Workspace' : 'Open Union Workspace' }}</span>
-                    </a>
-                </div>
-                @endauth
-
-                <button
-                    type="button"
-                    @click="mobileNav = !mobileNav"
-                    :aria-expanded="mobileNav.toString()"
-                    aria-label="Toggle navigation menu"
-                    class="lg:hidden glass-btn glass-btn-tinted p-2.5 rounded-xl"
-                >
-                    <x-icon name="menu" class="h-5 w-5" x-show="!mobileNav" />
-                    <x-icon name="x" class="h-5 w-5" x-show="mobileNav" x-cloak />
-                </button>
+            <nav class="portal-desktop-nav" aria-label="Primary navigation">
+                @foreach ($navigation as [$route, $label, $icon, $active])
+                    <a href="{{ route($route) }}" class="portal-nav-link" @if ($active) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
             </nav>
 
-            <!-- Mobile Drawer -->
-            <div
-                x-show="mobileNav"
-                x-transition
-                @keydown.escape.window="mobileNav = false"
-                x-cloak
-                class="mt-2 glass-card rounded-2xl p-4 lg:hidden space-y-2"
-            >
-                <a href="{{ route('landing') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-white/60">Home</a>
-                <a href="{{ route('report.create') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-white/60">{{ $settings['primary_cta_label'] }}</a>
-                <a href="{{ route('track.form') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-white/60">{{ $settings['secondary_cta_label'] }}</a>
-                <a href="{{ route('urgent-help') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-500/10">{{ $settings['urgent_cta_label'] }}</a>
-                <a href="{{ route('report.independent') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-500/10">Independent Path (Union Complaints)</a>
+            <div class="portal-header-actions">
+                <a href="{{ route('urgent-help') }}" class="button-urgent portal-urgent-link" @if (request()->routeIs('urgent-help')) aria-current="page" @endif>
+                    <x-icon name="phone" class="h-4 w-4 shrink-0" />
+                    <span>{{ $settings['urgent_cta_label'] }}</span>
+                </a>
                 @auth
-                <div class="border-t border-slate-200/60 pt-2 mt-2 space-y-1.5">
-                    <a href="{{ route('union.cases.index') }}" class="block rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white">Union Inbox</a>
-                    @if(auth()->user()->isUnionLead())
-                        <a href="{{ route('union.cms.edit') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-white/60">UI/UX &amp; CMS Settings</a>
-                        <a href="{{ route('union.team.index') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-white/60">Team &amp; Invites</a>
+                    <a href="{{ route('union.cases.index') }}" class="button-secondary portal-workspace-link" aria-label="Open workspace">
+                        <x-icon name="inbox" class="h-4 w-4 shrink-0" />
+                        Workspace
+                    </a>
+                @endauth
+                <button
+                    type="button"
+                    class="button-secondary portal-menu-toggle"
+                    aria-controls="portal-mobile-nav"
+                    aria-expanded="false"
+                    :aria-expanded="open.toString()"
+                    aria-label="Toggle navigation"
+                    x-ref="menuToggle"
+                    @click="open = !open"
+                >
+                    <x-icon name="menu" class="h-5 w-5" x-show="!open" />
+                    <x-icon name="x" class="h-5 w-5" x-show="open" x-cloak />
+                </button>
+            </div>
+        </div>
+
+        <nav id="portal-mobile-nav" class="portal-mobile-nav portal-container" aria-label="Mobile navigation" x-cloak x-show="open">
+            @foreach ($navigation as [$route, $label, $icon, $active])
+                <a href="{{ route($route) }}" class="portal-nav-link" @if ($active) aria-current="page" @endif>
+                    <x-icon :name="$icon" class="h-4 w-4 shrink-0" />
+                    {{ $label }}
+                </a>
+            @endforeach
+            <a href="{{ route('urgent-help') }}" class="portal-nav-link portal-nav-danger" @if (request()->routeIs('urgent-help')) aria-current="page" @endif>
+                <x-icon name="phone" class="h-4 w-4 shrink-0" />
+                {{ $settings['urgent_cta_label'] }}
+            </a>
+            @auth
+                <div class="portal-mobile-account">
+                    <a href="{{ route('union.cases.index') }}" class="portal-nav-link">
+                        <x-icon name="inbox" class="h-4 w-4 shrink-0" />
+                        {{ auth()->user()->isIndependentOversight() ? 'Oversight workspace' : 'Union workspace' }}
+                    </a>
+                    @if (auth()->user()->isUnionLead())
+                        <a href="{{ route('union.cms.edit') }}" class="portal-nav-link">
+                            <x-icon name="sliders" class="h-4 w-4 shrink-0" />
+                            Portal settings
+                        </a>
+                        <a href="{{ route('union.team.index') }}" class="portal-nav-link">
+                            <x-icon name="users" class="h-4 w-4 shrink-0" />
+                            Team &amp; invites
+                        </a>
                     @endif
-                    <a href="{{ route('profile.edit') }}" class="block rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-white/60">Profile</a>
+                    <a href="{{ route('profile.edit') }}" class="portal-nav-link">
+                        <x-icon name="id-card" class="h-4 w-4 shrink-0" />
+                        Profile
+                    </a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button type="submit" class="w-full text-left rounded-xl px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-500/10">Sign out</button>
+                        <button type="submit" class="portal-nav-link portal-nav-danger w-full text-left">Sign out</button>
                     </form>
                 </div>
-                @endauth
-            </div>
-        </div>
+            @endauth
+        </nav>
     </header>
 
-    <!-- Main Content -->
-    <main id="main-content" class="relative z-10 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
-        <div class="mx-auto max-w-7xl">
-            @if (session('success'))
-                <div class="mb-6 rounded-2xl border border-emerald-300/80 bg-emerald-50/95 px-5 py-3.5 text-sm font-medium text-emerald-900 shadow-sm flex items-center gap-3" role="status">
-                    <x-icon name="check" class="h-5 w-5 text-emerald-600 shrink-0" />
-                    <span>{{ session('success') }}</span>
-                </div>
-            @endif
-            @if (session('error'))
-                <div class="mb-6 rounded-2xl border border-rose-300/80 bg-rose-50/95 px-5 py-3.5 text-sm font-medium text-rose-900 shadow-sm flex items-center gap-3" role="alert">
-                    <x-icon name="shield-alert" class="h-5 w-5 text-rose-600 shrink-0" />
-                    <span>{{ session('error') }}</span>
-                </div>
-            @endif
-            @if (session('status'))
-                <div class="mb-6 rounded-2xl border border-sky-300/80 bg-sky-50/95 px-5 py-3.5 text-sm font-medium text-sky-900 shadow-sm" role="status">
-                    {{ session('status') }}
-                </div>
-            @endif
+    <main id="main-content" class="portal-container portal-main flex-1" tabindex="-1">
+        @if (session('success'))
+            <div class="notice notice-success mb-6" role="status">
+                <x-icon name="check" class="h-5 w-5 shrink-0" />
+                <span>{{ session('success') }}</span>
+            </div>
+        @endif
+        @if (session('error'))
+            <div class="notice notice-error mb-6" role="alert">
+                <x-icon name="shield-alert" class="h-5 w-5 shrink-0" />
+                <span>{{ session('error') }}</span>
+            </div>
+        @endif
+        @if ($showStatus && session('status'))
+            <div class="notice mb-6" role="status">{{ session('status') }}</div>
+        @endif
 
-            {{ $slot }}
-        </div>
+        {{ $slot }}
     </main>
 
-    <!-- Footer -->
-    <footer class="relative z-10 px-4 pb-8 sm:px-6 lg:px-8 no-print">
-        <div class="mx-auto max-w-7xl glass-card rounded-3xl px-6 py-6">
-            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div class="flex items-center gap-3">
-                    <x-brand-logo class="h-9 w-9" />
-                    <div>
-                        <p class="text-sm font-bold">{{ $settings['site_name'] }} · {{ $settings['campus_name'] }}</p>
-                        <p class="text-xs text-adaptive-muted">{{ $settings['footer_note'] }}</p>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-adaptive-muted">
-                    <a href="{{ route('report.create') }}" class="hover:underline">Report a concern</a>
-                    <a href="{{ route('track.form') }}" class="hover:underline">Track a report</a>
-                    <a href="{{ route('urgent-help') }}" class="text-rose-600 hover:underline">Get urgent help</a>
-                    <a href="{{ route('report.independent') }}" class="text-amber-700 hover:underline">Independent BiT Path</a>
+    <footer class="portal-footer no-print">
+        <div class="portal-container flex flex-col gap-5 py-7 md:flex-row md:items-center md:justify-between">
+            <div class="flex min-w-0 items-start gap-3">
+                <x-brand-logo class="h-9 w-9 shrink-0" />
+                <div>
+                    <p class="text-sm font-bold">{{ $settings['site_name'] }}</p>
+                    <p class="text-muted mt-0.5 text-xs leading-relaxed">{{ $settings['footer_note'] }}</p>
                 </div>
             </div>
+            <nav class="flex flex-wrap gap-x-5 gap-y-1" aria-label="Footer navigation">
+                <a href="{{ route('report.create') }}" class="footer-link">{{ $settings['primary_cta_label'] }}</a>
+                <a href="{{ route('track.form') }}" class="footer-link">{{ $settings['secondary_cta_label'] }}</a>
+                <a href="{{ route('urgent-help') }}" class="footer-link">{{ $settings['urgent_cta_label'] }}</a>
+                <a href="{{ route('report.independent') }}" class="footer-link">Independent oversight</a>
+            </nav>
         </div>
     </footer>
 </body>

@@ -1,86 +1,110 @@
 <x-portal-layout title="Get Urgent Help">
-    <div class="glass-card rounded-[2rem] p-6 sm:p-10">
-        <div class="max-w-3xl">
-            <div class="inline-flex items-center gap-2 rounded-full bg-rose-100 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-rose-800">
-                <x-icon name="phone" class="h-4 w-4" />
-                <span>Verified BiT Emergency &amp; Support Contacts</span>
-            </div>
-            <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Get urgent help on campus</h1>
-            <p class="mt-3 text-base text-adaptive-muted">
-                If someone is in immediate danger, needs medical attention, or faces an active safety threat, reach these verified Bahir Dar Institute of Technology desks directly.
+    <div class="mx-auto max-w-6xl">
+        <header class="max-w-3xl">
+            <span class="grid h-11 w-11 place-items-center rounded-xl bg-[var(--danger-soft)] text-[var(--danger-ink)]">
+                <x-icon name="phone" class="h-5 w-5" />
+            </span>
+            <h1 class="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Get urgent help on campus</h1>
+            <p class="text-muted mt-3 text-sm leading-relaxed sm:text-base">
+                If someone is in immediate danger or needs medical attention, contact a Bahir Dar Institute of Technology campus desk directly.
             </p>
-        </div>
+        </header>
 
-        <div class="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            @forelse ($urgentContacts as $contact)
-                <article class="surface-readable rounded-2xl p-6 text-slate-900 flex flex-col justify-between">
-                    <div>
-                        <div class="flex items-start justify-between gap-2">
-                            <span class="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-700">
-                                {{ $contact->hours ?: 'Campus Desk' }}
-                            </span>
+        <section class="mt-6 sm:mt-8" aria-labelledby="urgent-contacts-heading">
+            <h2 id="urgent-contacts-heading" class="mb-3 text-lg font-bold">Verified campus contacts</h2>
+            <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                @forelse ($urgentContacts as $contact)
+                    <article class="panel flex min-w-0 flex-col justify-between p-4 sm:p-5">
+                        <div>
+                            <h3 class="break-words text-lg font-bold">{{ $contact->title }}</h3>
+                            @if ($contact->office)
+                                <p class="text-muted mt-1 break-words text-sm">{{ $contact->office }}</p>
+                            @endif
+                            @if ($contact->hours)
+                                <span class="mt-3 inline-flex items-start gap-1.5 rounded-md bg-[var(--danger-soft)] px-2 py-1 text-xs font-semibold text-[var(--danger-ink)]">
+                                    <x-icon name="clock" class="h-4 w-4 shrink-0" />
+                                    <span class="min-w-0 break-words">{{ $contact->hours }}</span>
+                                </span>
+                            @endif
+                            @if ($contact->description)
+                                <p class="text-muted mt-3 break-words text-sm leading-relaxed">{{ $contact->description }}</p>
+                            @endif
                         </div>
-                        <h2 class="mt-3 text-lg font-bold">{{ $contact->title }}</h2>
-                        <p class="text-xs font-semibold text-slate-500">{{ $contact->office }}</p>
-                        @if($contact->description)
-                            <p class="mt-3 text-sm leading-relaxed text-slate-600">{{ $contact->description }}</p>
-                        @endif
-                    </div>
 
-                    <div class="mt-5 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
-                        @if($contact->location)
-                            <p><span class="font-bold text-slate-800">Location:</span> {{ $contact->location }}</p>
+                        @if ($contact->location || $contact->email || $contact->phone)
+                            <div class="mt-4 space-y-3 border-t border-[var(--line)] pt-4">
+                                @if ($contact->location)
+                                    <p class="break-words text-sm"><span class="text-muted">Location</span> <span class="font-medium">{{ $contact->location }}</span></p>
+                                @endif
+                                @if ($contact->email)
+                                    <a href="mailto:{{ $contact->email }}" class="inline-flex min-h-11 max-w-full items-center break-all text-sm font-semibold text-[var(--accent-ink)] hover:underline">{{ $contact->email }}</a>
+                                @endif
+                                @if ($contact->phone)
+                                    <a href="tel:{{ preg_replace('/\s+/', '', $contact->phone) }}" class="button-danger w-full">
+                                        <x-icon name="phone" class="h-4 w-4 shrink-0" />
+                                        <span class="min-w-0 break-words">Call {{ $contact->phone }}</span>
+                                    </a>
+                                @endif
+                            </div>
                         @endif
-                        @if($contact->email)
-                            <p><span class="font-bold text-slate-800">Email:</span> <a href="mailto:{{ $contact->email }}" class="text-sky-700 hover:underline">{{ $contact->email }}</a></p>
-                        @endif
-                        @if($contact->phone)
-                            <a href="tel:{{ preg_replace('/\s+/', '', $contact->phone) }}" class="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700 transition">
-                                <x-icon name="phone" class="h-4 w-4" />
-                                <span>Call {{ $contact->phone }}</span>
-                            </a>
-                        @endif
-                    </div>
-                </article>
-            @empty
-                <div class="surface-readable rounded-2xl p-6 text-slate-700 md:col-span-3">
-                    No urgent contacts have been configured yet.
-                </div>
-            @endforelse
-        </div>
+                    </article>
+                @empty
+                    <p class="panel text-muted p-5 text-sm sm:col-span-2 lg:col-span-3">No urgent contacts have been configured yet.</p>
+                @endforelse
+            </div>
+        </section>
 
-        <!-- Independent Oversight Contacts -->
-        <div class="mt-12 border-t border-slate-200/60 pt-8">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">Independent University Oversight</p>
-                    <h2 class="mt-1 text-2xl font-extrabold">Complaints about the Students’ Union itself</h2>
-                    <p class="mt-1 text-sm text-adaptive-muted">
-                        These offices operate independently of the Students’ Union. You can also submit a private digital report routed outside the Union inbox.
+        <section class="mt-8 border-t border-[var(--line)] pt-6 sm:mt-10 sm:pt-8" aria-labelledby="independent-contacts-heading">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 text-sm font-semibold text-[var(--accent-ink)]">
+                        <x-icon name="shield" class="h-4 w-4" />
+                        <span>Independent BiT Oversight</span>
+                    </div>
+                    <h2 id="independent-contacts-heading" class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Complaints about the Students’ Union</h2>
+                    <p class="text-muted mt-2 max-w-2xl text-sm leading-relaxed">
+                        Contact an oversight office below or submit a private report that goes directly to Independent BiT Oversight.
                     </p>
                 </div>
-                <a href="{{ route('report.independent') }}" data-glass-lens class="glass-btn glass-btn-primary px-5 py-3 text-sm">
-                    <span>Submit Independent Report</span>
-                    <x-icon name="arrow-right" class="h-4 w-4" />
+                <a href="{{ route('report.independent') }}" class="button-secondary shrink-0 sm:self-start lg:self-end">
+                    <span>Submit independent report</span>
+                    <x-icon name="arrow-right" class="h-4 w-4 shrink-0" />
                 </a>
             </div>
 
-            <div class="mt-6 grid gap-5 md:grid-cols-2">
-                @foreach ($independentContacts as $contact)
-                    <article class="surface-readable rounded-2xl p-6 text-slate-900">
-                        <h3 class="text-lg font-bold">{{ $contact->title }}</h3>
-                        <p class="text-xs font-semibold text-amber-800">{{ $contact->office }} @if($contact->hours) · {{ $contact->hours }} @endif</p>
-                        @if($contact->description)
-                            <p class="mt-2.5 text-sm text-slate-600">{{ $contact->description }}</p>
-                        @endif
-                        <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-600">
-                            @if($contact->location) <span><strong>Where:</strong> {{ $contact->location }}</span> @endif
-                            @if($contact->phone) <span><strong>Phone:</strong> {{ $contact->phone }}</span> @endif
-                            @if($contact->email) <span><strong>Email:</strong> {{ $contact->email }}</span> @endif
-                        </div>
-                    </article>
-                @endforeach
-            </div>
-        </div>
+            @if ($independentContacts->isNotEmpty())
+                <div class="mt-5 grid gap-3.5 sm:grid-cols-2">
+                    @foreach ($independentContacts as $contact)
+                        <article class="panel min-w-0 p-4 sm:p-5">
+                            <h3 class="break-words text-lg font-bold">{{ $contact->title }}</h3>
+                            @if ($contact->office || $contact->hours)
+                                <p class="text-muted mt-1 break-words text-sm">
+                                    {{ $contact->office }}@if ($contact->office && $contact->hours) · @endif{{ $contact->hours }}
+                                </p>
+                            @endif
+                            @if ($contact->description)
+                                <p class="text-muted mt-3 break-words text-sm leading-relaxed">{{ $contact->description }}</p>
+                            @endif
+                            @if ($contact->location)
+                                <p class="mt-3 break-words text-sm"><span class="text-muted">Location</span> <span class="font-medium">{{ $contact->location }}</span></p>
+                            @endif
+                            @if ($contact->phone || $contact->email)
+                                <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--line)] pt-1">
+                                    @if ($contact->phone)
+                                        <a href="tel:{{ preg_replace('/\s+/', '', $contact->phone) }}" class="inline-flex min-h-11 max-w-full items-center gap-1.5 text-sm font-semibold text-[var(--accent-ink)] hover:underline">
+                                            <x-icon name="phone" class="h-4 w-4 shrink-0" />
+                                            <span class="min-w-0 break-words">{{ $contact->phone }}</span>
+                                        </a>
+                                    @endif
+                                    @if ($contact->email)
+                                        <a href="mailto:{{ $contact->email }}" class="inline-flex min-h-11 max-w-full items-center break-all text-sm font-semibold text-[var(--accent-ink)] hover:underline">{{ $contact->email }}</a>
+                                    @endif
+                                </div>
+                            @endif
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
     </div>
 </x-portal-layout>
