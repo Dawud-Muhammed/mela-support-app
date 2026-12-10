@@ -61,7 +61,7 @@ class CategorySeeder extends Seeder
         ];
 
         foreach ($categories as $category) {
-            Category::updateOrCreate(
+            Category::firstOrCreate(
                 ['slug' => $category['slug']],
                 array_merge($category, ['is_active' => true]),
             );

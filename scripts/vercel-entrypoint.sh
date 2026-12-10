@@ -2,9 +2,7 @@
 set -eu
 
 if [ "${SKIP_BOOT_MIGRATIONS:-0}" != "1" ]; then
-    php artisan migrate --force
-    php artisan db:seed --force
-    php artisan union:bootstrap-env
+    php artisan app:prepare-deployment --no-interaction
 fi
 
 exec frankenphp run --config /etc/frankenphp/Caddyfile
