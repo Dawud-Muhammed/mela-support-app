@@ -20,14 +20,37 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'password' => static::$password ??= Hash::make(Str::random(32)),
+            'role' => User::ROLE_UNION_REVIEWER,
+            'title' => 'Case Reviewer',
+            'can_view_sensitive' => false,
+            'is_active' => true,
+            'activated_at' => now(),
             'remember_token' => Str::random(10),
         ];
     }
 
+    public function unionLead(): static
+    {
+        return $this->state(fn () => [
+            'role' => User::ROLE_UNION_LEAD,
+            'title' => 'Union Lead',
+            'can_view_sensitive' => true,
+        ]);
+    }
+
+    public function independentOversight(): static
+    {
+        return $this->state(fn () => [
+            'role' => User::ROLE_INDEPENDENT_OVERSIGHT,
+            'title' => 'University Ombuds',
+            'can_view_sensitive' => true,
+        ]);
+    }
+
     public function unverified(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn () => [
             'email_verified_at' => null,
         ]);
     }

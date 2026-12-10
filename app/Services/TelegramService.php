@@ -4,36 +4,54 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class TelegramService
 {
-    protected $botToken;
-
-    public function __construct()
+    /**
+     * @return array{ok: bool, error: string|null}
+     */
+    public function sendMessage(?string $chatId, string $message): array
     {
-        $this->botToken = env('TELEGRAM_BOT_TOKEN');
-    }
+        $botToken = trim((string) config('services.telegram.bot_token'));
+        $chatId = trim((string) $chatId);
 
-    public function sendMessage($chatId, $message)
-    {
-        if (!$this->botToken || !$chatId) {
-            return false;
+        if ($botToken === '' || $chatId === '') {
+            return [
+                'ok' => false,
+                'error' => 'Telegram bot token or chat ID is not configured.',
+            ];
         }
 
-        $url = "https://api.telegram.org/bot{$this->botToken}/sendMessage";
+        $url = "https://api.telegram.org/bot{$botToken}/sendMessage";
 
         try {
-            // 🚨 ADDED withoutVerifying() to bypass local server SSL blocks!
-            $response = Http::withoutVerifying()->post($url, [
-                'chat_id' => $chatId,
-                'text' => $message,
-                'parse_mode' => 'HTML',
+            $response = Http::connectTimeout(5)
+                ->timeout(10)
+                ->post($url, [
+                    'chat_id' => $chatId,
+                    'text' => $message,
+                    'parse_mode' => 'HTML',
+                    'disable_web_page_preview' => true,
+                ]);
+
+            if ($response->successful() && ($response->json('ok') === true || $response->json('ok') === null)) {
+                return ['ok' => true, 'error' => null];
+            }
+
+            $description = $response->json('description')
+                ?? 'HTTP '.$response->status();
+
+            Log::warning('Telegram API returned non-success response.', [
+                'status' => $response->status(),
+                'description' => $description,
             ]);
 
-            return $response->successful();
-        } catch (\Exception $e) {
-            Log::error('Telegram API Error: ' . $e->getMessage());
-            return false;
+            return ['ok' => false, 'error' => (string) $description];
+        } catch (Throwable $e) {
+            Log::error('Telegram API request failed: '.$e->getMessage());
+
+            return ['ok' => false, 'error' => $e->getMessage()];
         }
     }
 }

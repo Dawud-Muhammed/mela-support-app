@@ -2,55 +2,52 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    // 1. Show the Profile Page
-    public function edit()
+    public function edit(Request $request): View
     {
         return view('profile.edit', [
-            'user' => auth()->user(),
+            'user' => $request->user(),
         ]);
     }
 
-    // 2. Update Phone & Telegram ID
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
-        $user = auth()->user();
+        $user = $request->user();
 
-        // Validate the inputs
-        $rules = [
-            'phone' => 'nullable|string|max:20',
-        ];
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'string', 'email', 'max:160', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
 
-        // Only validate telegram ID if they are a technician
-        if ($user->role === 'technician') {
-            $rules['telegram_chat_id'] = 'nullable|string|max:50';
+        if ($validated['email'] !== $user->email) {
+            $user->email_verified_at = null;
         }
 
-        $validated = $request->validate($rules);
+        $user->fill($validated)->save();
 
-        // Update the user
-        $user->update($validated);
-
-        return back()->with('success', 'Profile updated successfully!');
+        return redirect()->route('profile.edit')->with('success', 'Profile details updated.');
     }
 
-    // 3. Update Password securely
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', Password::min(10)->letters()->numbers(), 'confirmed'],
         ]);
 
         $request->user()->update([
             'password' => Hash::make($validated['password']),
         ]);
 
-        return back()->with('success', 'Password changed successfully!');
+        return redirect()->route('profile.edit')->with('success', 'Password updated.');
     }
 }

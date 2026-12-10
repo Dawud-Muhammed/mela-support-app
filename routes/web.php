@@ -1,82 +1,74 @@
 <?php
 
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\TicketController;
+use App\Http\Controllers\CaseAttachmentController;
+use App\Http\Controllers\CaseTrackingController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\TicketEvidenceController;
-use App\Http\Controllers\Admin\AnalyticsController;
-use App\Http\Controllers\Admin\AgentController; // We added this for the Admin to create agents
+use App\Http\Controllers\PublicPortalController;
+use App\Http\Controllers\UnionCmsController;
+use App\Http\Controllers\UnionInboxController;
+use App\Http\Controllers\UnionInviteController;
+use App\Http\Controllers\UnionTeamController;
+use App\Http\Middleware\AddNoIndexHeaders;
+use App\Http\Middleware\EnsureActiveUser;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Middleware\CheckIfBanned;
-use Illuminate\Http\Request;
 
-// ==========================================
-// PUBLIC ROUTES (No login required)
-// ==========================================
-Route::get('/', function () {
-    return view('index');
-})->name('landing');
-// ==========================================
-// AUTHENTICATED ROUTES (Must be logged in)
-// ==========================================
-Route::middleware(['auth', 'verified'])->group(function () {
+// Public Campus Portal (No account required)
+Route::get('/', [PublicPortalController::class, 'landing'])->name('landing');
+Route::get('/urgent-help', [PublicPortalController::class, 'urgentHelp'])->name('urgent-help');
 
-    // --- COMMON ROUTES (Everyone sees these) ---
+Route::get('/report', [PublicPortalController::class, 'create'])->name('report.create');
+Route::get('/report/independent', [PublicPortalController::class, 'createIndependent'])->name('report.independent');
+Route::post('/report', [PublicPortalController::class, 'store'])->name('report.store');
+Route::get('/report/receipt', [PublicPortalController::class, 'receipt'])->name('report.receipt');
 
+// Private Case Tracking (Reference + Private Access Code, never in URL)
+Route::get('/track', [CaseTrackingController::class, 'form'])->name('track.form');
+Route::post('/track', [CaseTrackingController::class, 'lookup'])
+    ->middleware('throttle:12,1')
+    ->name('track.lookup');
+Route::get('/track/{case:reference}', [CaseTrackingController::class, 'show'])->name('track.show');
+Route::post('/track/{case:reference}/updates', [CaseTrackingController::class, 'storeUpdate'])->name('track.updates.store');
+Route::post('/track/{case:reference}/lock', [CaseTrackingController::class, 'forget'])->name('track.forget');
 
-    // --- 1. TICKETING SYSTEM (Citizens & Agents) ---
-    Route::get('/tickets/create', [TicketController::class, 'create'])->name('tickets.create');
-    Route::post('/tickets', [TicketController::class, 'store'])->name('tickets.store');
-    Route::get('/tickets/success/{ticket}', [TicketController::class, 'success'])->name('tickets.success');
-    Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
-    Route::get('/tickets/{ticket}/evidence/{kind}', TicketEvidenceController::class)
-        ->whereIn('kind', ['problem', 'resolution'])
-        ->name('tickets.evidence');
+// Private Attachment Downloads (Authorized Union Reviewer OR Session-Verified Reporter)
+Route::get('/attachments/{attachment}', CaseAttachmentController::class)->name('attachments.show');
 
-    // 🚨 NEW: The route for Agents to change the status!
-    Route::patch('/tickets/{ticket}/status', [TicketController::class, 'updateStatus'])->name('tickets.updateStatus');
-    // 🚨 NEW: Citizen Verification Route
-    Route::patch('/tickets/{ticket}/verify', [TicketController::class, 'verifyResolution'])->name('tickets.verify');
-
-    Route::post('/tickets/{ticket}/messages', [App\Http\Controllers\TicketController::class, 'storeMessage'])->name('tickets.messages.store');
-    // --- 2. ADMIN ROUTES ---
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard')->middleware(['auth', 'verified']);
-  
-    // 📊 Admin Analytics Route
-    Route::get('/admin/analytics', [AnalyticsController::class, 'index'])->name('admin.analytics');
-
-    // The route your Admin form submits to when creating "Selam Alemu"
-    Route::post('/admin/agents', [AgentController::class, 'store'])->name('admin.agents.store');
-
-    // --- 3. PROFILE ROUTES (Everyone can edit their profile) ---
-    
-
-// 👤 User Profile Routes
-Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-Route::patch('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
-
+// Secure Invited Onboarding (No public signup, no default password)
+Route::middleware(['guest', AddNoIndexHeaders::class])->group(function () {
+    Route::get('/union/invite/{token}', [UnionInviteController::class, 'show'])->name('union.invite.show');
+    Route::post('/union/invite/{token}', [UnionInviteController::class, 'complete'])->name('union.invite.complete');
 });
 
+// Students' Union & Independent Oversight Workspace
+Route::middleware(['auth', EnsureActiveUser::class, AddNoIndexHeaders::class])->group(function () {
+    Route::get('/dashboard', fn () => redirect()->route('union.cases.index'))->name('dashboard');
 
+    Route::get('/union', [UnionInboxController::class, 'index'])->name('union.cases.index');
+    Route::get('/union/cases/{case:reference}', [UnionInboxController::class, 'show'])->name('union.cases.show');
+    Route::patch('/union/cases/{case:reference}', [UnionInboxController::class, 'update'])->name('union.cases.update');
+    Route::post('/union/cases/{case:reference}/notes', [UnionInboxController::class, 'storeNote'])->name('union.cases.notes.store');
+    Route::post('/union/cases/{case:reference}/retry-telegram', [UnionInboxController::class, 'retryTelegram'])->name('union.cases.retry-telegram');
 
-// 🛡️ Wrap ALL your dashboard and ticket routes in both 'auth' AND 'CheckIfBanned'
-Route::middleware(['auth', 'verified', CheckIfBanned::class])->group(function () {
-    
-    // (Your existing Dashboard, Ticket, and Profile routes go here)
+    // Union Lead CMS & Team Management
+    Route::get('/union/cms', [UnionCmsController::class, 'edit'])->name('union.cms.edit');
+    Route::patch('/union/cms/settings', [UnionCmsController::class, 'updateSettings'])->name('union.cms.settings.update');
+    Route::post('/union/cms/telegram-test', [UnionCmsController::class, 'testTelegram'])->name('union.cms.telegram.test');
+    Route::post('/union/cms/contacts', [UnionCmsController::class, 'storeContact'])->name('union.cms.contacts.store');
+    Route::patch('/union/cms/contacts/{contact}', [UnionCmsController::class, 'updateContact'])->name('union.cms.contacts.update');
+    Route::delete('/union/cms/contacts/{contact}', [UnionCmsController::class, 'destroyContact'])->name('union.cms.contacts.destroy');
+    Route::post('/union/cms/categories', [UnionCmsController::class, 'storeCategory'])->name('union.cms.categories.store');
+    Route::patch('/union/cms/categories/{category}', [UnionCmsController::class, 'updateCategory'])->name('union.cms.categories.update');
 
-    // 🚨 ADMIN USER MANAGEMENT ROUTES
-    Route::get('/admin/users', [UserController::class, 'index'])->name('admin.users');
-    Route::patch('/admin/users/{user}/toggle-ban', [UserController::class, 'toggleBan'])->name('admin.users.toggle_ban');
+    Route::get('/union/team', [UnionTeamController::class, 'index'])->name('union.team.index');
+    Route::post('/union/team/invite', [UnionTeamController::class, 'invite'])->name('union.team.invite');
+    Route::patch('/union/team/{user}/toggle-active', [UnionTeamController::class, 'toggleActive'])->name('union.team.toggle-active');
+    Route::patch('/union/team/{user}/toggle-sensitive', [UnionTeamController::class, 'toggleSensitive'])->name('union.team.toggle-sensitive');
+    Route::post('/union/team/{user}/regenerate-invite', [UnionTeamController::class, 'regenerateInvite'])->name('union.team.regenerate-invite');
+
+    // Profile
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 });
 
-// Breeze Auth Routes (Login, Register, Password Reset)
 require __DIR__.'/auth.php';
-
-// NOTIFICATION ROUTES
-Route::middleware('auth')->group(function () {
-    Route::get('/notifications', [App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
-    Route::get('/notifications/{id}/redirect', [App\Http\Controllers\NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
-    Route::post('/notifications/mark-read', [App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.markAllRead');
-});

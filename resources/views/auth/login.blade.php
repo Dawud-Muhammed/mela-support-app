@@ -1,78 +1,44 @@
- <x-app-layout title="Login" css='css/style-78.css'>
-<div class="flex-1">
-    <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/70 backdrop-blur-xl">
-        <div class="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-            <div>
-                <div class="mb-2 flex items-center gap-3 lg:hidden">
-                    <img src="{{ asset('mela-logo.svg') }}"alt="BiT Logo" class="h-10 w-auto">
-                    <span class="text-sm font-semibold">Mela Support</span>
-                </div>
-                <p class="text-xs uppercase tracking-[0.25em] text-slate-400">Access</p>
-                <h1 class="text-2xl font-semibold">Secure Sign-in</h1>
-            </div>
+<x-guest-layout title="Union Sign In">
+    <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-sky-700">Authorized Access Only</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-slate-900">Students’ Union Sign In</h1>
+        <p class="mt-1 text-xs text-slate-500">
+            Reporters do not need an account. Sign in here only if you are an invited BiT Students’ Union reviewer or Oversight officer.
+        </p>
+    </div>
 
-            <button class="mobile-menu-btn lg:hidden rounded-2xl border border-slate-200/70 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
-                <i data-lucide="menu" class="h-4 w-4"></i>
-            </button>
+    <x-auth-session-status class="mb-4" :status="session('status')" />
+
+    <form method="POST" action="{{ route('login') }}" class="space-y-4">
+        @csrf
+
+        <div>
+            <x-input-label for="email" :value="__('Email')" />
+            <x-text-input id="email" class="block mt-1 w-full rounded-xl" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
+            <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
-    </header>
 
-    <main class="flex items-center justify-center px-6 py-16">
-        <div class="w-full max-w-md rounded-[2rem] border border-slate-200/70 bg-white/70 p-8 shadow-sm">
-            <h2 class="text-xl font-semibold">Welcome back</h2>
-            <p class="text-sm text-slate-500">Sign in to manage your cases.</p>
-            
-            @if (session('status'))
-                <div class="mt-4 text-sm font-medium text-green-600">
-                    {{ session('status') }}
-                </div>
+        <div>
+            <x-input-label for="password" :value="__('Password')" />
+            <x-text-input id="password" class="block mt-1 w-full rounded-xl" type="password" name="password" required autocomplete="current-password" />
+            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+            <label for="remember_me" class="inline-flex items-center gap-2 text-slate-600">
+                <input id="remember_me" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" name="remember">
+                <span>Remember me</span>
+            </label>
+
+            @if (Route::has('password.request'))
+                <a class="font-semibold text-sky-700 hover:underline" href="{{ route('password.request') }}">
+                    Forgot password?
+                </a>
             @endif
-
-            <form method="POST" action="{{ route('login') }}">
-                @csrf
-                
-                <div class="mt-6 space-y-4">
-                    <div>
-                        <label for="email" class="text-sm font-medium">Email Address</label>
-                        <input id="email" type="email" name="email" 
-                               class="mt-2 w-full rounded-2xl border @error('email') border-red-500 @else border-slate-200/70 @enderror bg-white px-4 py-3 text-sm" 
-                               value="{{ old('email') }}" required autofocus autocomplete="username" />
-                        @error('email')
-                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="password" class="text-sm font-medium">Password</label>
-                        <input id="password" type="password" name="password" 
-                               class="mt-2 w-full rounded-2xl border @error('password') border-red-500 @else border-slate-200/70 @enderror bg-white px-4 py-3 text-sm" 
-                               required autocomplete="current-password" />
-                        @error('password')
-                            <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-
-                <div class="mt-4 flex items-center justify-between text-sm">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input id="remember_me" type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 text-[var(--color-primary)]" />
-                        <span class="text-slate-600">Remember me</span>
-                    </label>
-                    
-                    @if (Route::has('password.request'))
-                        <a class="text-[var(--color-primary)] hover:underline" href="{{ route('password.request') }}">
-                            Forgot Password?
-                        </a>
-                    @endif
-                </div>
-
-                <button type="submit" class="mt-6 w-full rounded-2xl bg-[var(--color-action)] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
-                    Sign in
-                </button>
-            </form>
-
-            <p class="mt-4 text-xs text-slate-500 text-center">Need help? Contact the ICT helpdesk.</p>
         </div>
-    </main>
-</div>
-</x-app-layout>
+
+        <button type="submit" data-glass-lens class="glass-btn glass-btn-primary w-full py-3 text-sm">
+            Sign In to Workspace
+        </button>
+    </form>
+</x-guest-layout>

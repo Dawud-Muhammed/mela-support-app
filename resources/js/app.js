@@ -1,4 +1,5 @@
 import './bootstrap';
+import './liquid-glass';
 
 import Alpine from 'alpinejs';
 

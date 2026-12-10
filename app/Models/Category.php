@@ -2,16 +2,37 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
-    // This allows our Seeder to insert all the columns at once securely
-    protected $guarded = [];
+    protected $fillable = [
+        'name',
+        'slug',
+        'description',
+        'icon',
+        'default_sensitive',
+        'sort_order',
+        'is_active',
+    ];
 
-    // A category has many tickets (we will need this later for the Admin Analytics!)
-    public function tickets()
+    protected function casts(): array
     {
-        return $this->hasMany(Ticket::class);
+        return [
+            'default_sensitive' => 'boolean',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function cases(): HasMany
+    {
+        return $this->hasMany(CampusCase::class);
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->orderBy('sort_order')->orderBy('name');
     }
 }

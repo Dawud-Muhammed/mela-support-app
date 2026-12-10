@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
@@ -16,21 +13,18 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('password')->nullable();
+            $table->string('role')->default('union_reviewer'); // union_lead, union_reviewer, independent_oversight
+            $table->string('title')->nullable();
             $table->string('phone')->nullable();
-            
-            // 🚨 THE UNIVERSITY PIVOT COLUMNS 🚨
-            $table->string('role')->default('user'); // user, technician, admin
-            
-            // For Technicians ONLY (Users will have these as null)
-            $table->string('specialty')->nullable(); // e.g., Plumbing, Electrical, IT
-            $table->text('assigned_buildings')->nullable(); // e.g., "Abay Building, Tana Dorm, Clinic"
-
+            $table->boolean('can_view_sensitive')->default(false);
+            $table->boolean('is_active')->default(true);
+            $table->string('invite_token_hash')->nullable()->index();
+            $table->timestamp('invite_expires_at')->nullable();
+            $table->timestamp('activated_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });
-        
-        
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
@@ -48,9 +42,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('users');

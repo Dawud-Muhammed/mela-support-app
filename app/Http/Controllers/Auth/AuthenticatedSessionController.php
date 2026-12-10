@@ -22,12 +22,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        $redirectUrl = match ($request->user()->role) {
-            'admin', 'technician', 'user' => route('dashboard', absolute: false),
-            default => route('landing', absolute: false),
-        };
-
-        return redirect()->intended($redirectUrl);
+        return redirect()->intended(route('union.cases.index', absolute: false));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -37,6 +32,6 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect()->route('landing');
     }
 }
