@@ -2,6 +2,9 @@
     $steps = \App\Models\CampusCase::STATUSES;
     $isIndependent = $case->pathway === \App\Models\CampusCase::PATHWAY_INDEPENDENT;
     $maxUploadKib = (int) (config('case-evidence.max_upload_kib') ?? 20480);
+    $description = str_replace(["\r\n", "\r"], "\n", $case->description);
+    $longDescription = mb_strlen($description) > 480 || substr_count($description, "\n") >= 5;
+    $followUp = old('body');
 @endphp
 <x-portal-layout :title="'Track '.$case->reference">
     <div class="mx-auto max-w-6xl space-y-5 sm:space-y-6">
@@ -46,8 +49,18 @@
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-6">
             <div class="min-w-0 space-y-5 lg:space-y-6">
                 <section class="panel p-4 sm:p-6" aria-labelledby="report-summary-heading">
-                    <h2 id="report-summary-heading" class="text-lg font-bold">Submitted summary</h2>
-                    <p class="text-muted mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{{ $case->description }}</p>
+                    <h2 id="report-summary-heading" class="text-lg font-bold">Submitted report</h2>
+                    @if ($longDescription)
+                        <details class="group mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)]">
+                            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--accent-ink)] marker:hidden hover:bg-[var(--accent-soft)]">
+                                <span>View full description</span>
+                                <x-icon name="arrow-right" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                            </summary>
+                            <p class="text-muted whitespace-pre-wrap [overflow-wrap:anywhere] border-t border-[var(--line)] px-3 py-3 text-sm leading-relaxed">{{ $description }}</p>
+                        </details>
+                    @else
+                        <p class="text-muted mt-3 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed">{{ $description }}</p>
+                    @endif
 
                     @if ($case->incident_date || $case->location)
                         <dl class="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--line)] pt-4 text-sm">
@@ -138,7 +151,7 @@
                                 placeholder="Share additional details or answer a question from the reviewer."
                                 class="field-control mt-1.5"
                                 @error('body') aria-invalid="true" aria-describedby="follow-up-error" @enderror
-                            >{{ old('body') }}</textarea>
+                            >{{ is_string($followUp) ? $followUp : '' }}</textarea>
                             @error('body') <p id="follow-up-error" class="mt-2 text-sm text-[var(--danger-ink)]">{{ $message }}</p> @enderror
                         </div>
 

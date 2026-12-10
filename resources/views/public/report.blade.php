@@ -1,4 +1,10 @@
 @php
+    $oldText = static function (string $field): string {
+        $value = old($field);
+
+        return is_scalar($value) ? (string) $value : '';
+    };
+
     $isIndependent = $pathway === \App\Models\CampusCase::PATHWAY_INDEPENDENT;
     $preselectedCategory = old('category_id', request()->query('category', $categories->first()?->id));
     $initialCategory = is_scalar($preselectedCategory)
@@ -6,6 +12,8 @@
         : '';
     $initialIdentity = old('identity_mode') === 'named' ? 'named' : 'anonymous';
     $initialReporterType = old('reporter_type') === 'staff' ? 'staff' : 'student';
+    $initialSubject = $oldText('subject');
+    $initialDescription = $oldText('description');
     $maxUploadKib = (int) (config('case-evidence.max_upload_kib') ?? 20480);
 @endphp
 <x-portal-layout :title="$isIndependent ? 'Independent BiT Report' : 'Report a Concern'">
@@ -15,12 +23,24 @@
             identityMode: @js($initialIdentity),
             reporterType: @js($initialReporterType),
             selectedCategory: @js($initialCategory),
-            subject: @js(old('subject', '')),
-            description: @js(old('description', '')),
+            subject: @js($initialSubject),
+            description: @js($initialDescription),
             get completedFields() {
                 return Number(Boolean(this.selectedCategory))
-                    + Number(String(this.subject ?? '').trim().length >= 4)
-                    + Number(String(this.description ?? '').trim().length >= 10);
+                    + Number(this.subject.trim().length >= 4)
+                    + Number(this.description.trim().length >= 10);
+            },
+            get resemblesPortalCopy() {
+                const details = this.description.toLowerCase().replace(/\s+/g, ' ');
+                const portalPhrases = [
+                    /skip to main content/,
+                    /choose the closest (match|option)/,
+                    /privacy preference/,
+                    /mark as sensitive/,
+                    /report a bit campus concern/,
+                ];
+
+                return portalPhrases.filter((phrase) => phrase.test(details)).length >= 3;
             }
         }"
     >
@@ -161,7 +181,7 @@
                                 name="subject"
                                 type="text"
                                 x-model="subject"
-                                value="{{ old('subject') }}"
+                                value="{{ $initialSubject }}"
                                 required
                                 minlength="4"
                                 maxlength="180"
@@ -184,8 +204,15 @@
                                 maxlength="5000"
                                 placeholder="Describe what happened, who you have already contacted, and what outcome would help."
                                 class="field-control mt-1.5"
-                                @error('description') aria-invalid="true" aria-describedby="description-error" @enderror
-                            >{{ old('description') }}</textarea>
+                                aria-describedby="description-paste-note @error('description') description-error @enderror"
+                                @error('description') aria-invalid="true" @enderror
+                            >{{ $initialDescription }}</textarea>
+                            <p
+                                id="description-paste-note"
+                                class="mt-2 text-sm text-[var(--accent-ink)] empty:mt-0"
+                                role="status"
+                                x-text="resemblesPortalCopy ? 'This looks like text copied from the portal. Check that your details describe what happened before submitting.' : ''"
+                            ></p>
                             @error('description') <p id="description-error" class="mt-2 text-sm text-[var(--danger-ink)]">{{ $message }}</p> @enderror
                         </div>
 
@@ -197,7 +224,7 @@
                                     name="incident_date"
                                     type="date"
                                     max="{{ now()->format('Y-m-d') }}"
-                                    value="{{ old('incident_date') }}"
+                                    value="{{ $oldText('incident_date') }}"
                                     class="field-control mt-1.5"
                                     @error('incident_date') aria-invalid="true" aria-describedby="incident-date-error" @enderror
                                 >
@@ -210,7 +237,7 @@
                                     id="location"
                                     name="location"
                                     type="text"
-                                    value="{{ old('location') }}"
+                                    value="{{ $oldText('location') }}"
                                     maxlength="180"
                                     placeholder="e.g., Abay Dorm Block 3"
                                     class="field-control mt-1.5"
@@ -256,7 +283,7 @@
                                     type="checkbox"
                                     name="is_sensitive"
                                     value="1"
-                                    @checked(old('is_sensitive'))
+                                    @checked(in_array(old('is_sensitive'), [true, 1, '1'], true))
                                     class="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--line)] text-[var(--accent)] focus:ring-[var(--accent)]"
                                 >
                                 <span>
@@ -314,7 +341,7 @@
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="min-w-0">
                                 <label for="reporter_name" class="field-label">Full name <span class="text-muted font-normal">(optional)</span></label>
-                                <input id="reporter_name" name="reporter_name" type="text" value="{{ old('reporter_name') }}" autocomplete="name" maxlength="120" class="field-control mt-1.5" @error('reporter_name') aria-invalid="true" aria-describedby="reporter-name-error" @enderror>
+                                <input id="reporter_name" name="reporter_name" type="text" value="{{ $oldText('reporter_name') }}" autocomplete="name" maxlength="120" class="field-control mt-1.5" @error('reporter_name') aria-invalid="true" aria-describedby="reporter-name-error" @enderror>
                                 @error('reporter_name') <p id="reporter-name-error" class="mt-2 text-sm text-[var(--danger-ink)]">{{ $message }}</p> @enderror
                             </div>
                             <div class="min-w-0">
@@ -326,7 +353,7 @@
                                     id="reporter_id_number"
                                     name="reporter_id_number"
                                     type="text"
-                                    value="{{ old('reporter_id_number') }}"
+                                    value="{{ $oldText('reporter_id_number') }}"
                                     :maxlength="reporterType === 'student' ? 7 : 40"
                                     :inputmode="reporterType === 'student' ? 'numeric' : 'text'"
                                     :pattern="reporterType === 'student' ? '[0-9]{7}' : null"
@@ -339,12 +366,12 @@
                             </div>
                             <div class="min-w-0">
                                 <label for="reporter_department" class="field-label">Department or faculty <span class="text-muted font-normal">(optional)</span></label>
-                                <input id="reporter_department" name="reporter_department" type="text" value="{{ old('reporter_department') }}" maxlength="120" placeholder="e.g., Faculty of Computing" class="field-control mt-1.5" @error('reporter_department') aria-invalid="true" aria-describedby="reporter-department-error" @enderror>
+                                <input id="reporter_department" name="reporter_department" type="text" value="{{ $oldText('reporter_department') }}" maxlength="120" placeholder="e.g., Faculty of Computing" class="field-control mt-1.5" @error('reporter_department') aria-invalid="true" aria-describedby="reporter-department-error" @enderror>
                                 @error('reporter_department') <p id="reporter-department-error" class="mt-2 text-sm text-[var(--danger-ink)]">{{ $message }}</p> @enderror
                             </div>
                             <div class="min-w-0">
                                 <label for="reporter_contact" class="field-label">Safe contact details <span class="text-muted font-normal">(optional)</span></label>
-                                <input id="reporter_contact" name="reporter_contact" type="text" value="{{ old('reporter_contact') }}" maxlength="180" placeholder="Phone, email, or Telegram + safe hours" class="field-control mt-1.5" @error('reporter_contact') aria-invalid="true" aria-describedby="reporter-contact-error" @enderror>
+                                <input id="reporter_contact" name="reporter_contact" type="text" value="{{ $oldText('reporter_contact') }}" maxlength="180" placeholder="Phone, email, or Telegram + safe hours" class="field-control mt-1.5" @error('reporter_contact') aria-invalid="true" aria-describedby="reporter-contact-error" @enderror>
                                 @error('reporter_contact') <p id="reporter-contact-error" class="mt-2 text-sm text-[var(--danger-ink)]">{{ $message }}</p> @enderror
                             </div>
                         </div>

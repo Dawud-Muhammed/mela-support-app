@@ -1,4 +1,5 @@
 <x-portal-layout title="Track a Report">
+    @php($reference = old('reference', $prefillReference))
     <div class="mx-auto grid max-w-4xl items-start gap-6 py-2 sm:py-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
         <div class="min-w-0 lg:pt-6">
             <span class="grid h-11 w-11 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
@@ -28,7 +29,7 @@
                     autocapitalize="characters"
                     autocomplete="off"
                     spellcheck="false"
-                    value="{{ old('reference', $prefillReference) }}"
+                    value="{{ is_string($reference) ? $reference : $prefillReference }}"
                     placeholder="e.g., BIT-2612-7F3K9A"
                     class="field-control mt-1.5 font-mono"
                     @error('reference') aria-invalid="true" aria-describedby="reference-error" @enderror

@@ -2,6 +2,7 @@
     $fieldId = ($prefix ?? 'settings-').$name;
     $fieldType = $type ?? 'text';
     $hasError = ($showErrors ?? false) && $errors->has($name);
+    $value = is_scalar($value) ? $value : '';
 @endphp
 <div class="min-w-0 {{ $width ?? '' }}">
     <label for="{{ $fieldId }}" class="field-label mb-1.5">{{ $label }}</label>

@@ -36,12 +36,12 @@
                 @csrf
                 <div class="min-w-0">
                     <label for="invite-name" class="field-label mb-1.5">Full name</label>
-                    <input id="invite-name" type="text" name="name" value="{{ old('name') }}" required maxlength="120" autocomplete="name" class="field-control" @error('name') aria-invalid="true" aria-describedby="invite-name-error" @enderror>
+                    <input id="invite-name" type="text" name="name" value="{{ is_string(old('name')) ? old('name') : '' }}" required maxlength="120" autocomplete="name" class="field-control" @error('name') aria-invalid="true" aria-describedby="invite-name-error" @enderror>
                     <x-input-error id="invite-name-error" class="mt-1.5" :messages="$errors->get('name')" />
                 </div>
                 <div class="min-w-0">
                     <label for="invite-email" class="field-label mb-1.5">Institutional email</label>
-                    <input id="invite-email" type="email" name="email" value="{{ old('email') }}" required maxlength="160" autocomplete="email" class="field-control" @error('email') aria-invalid="true" aria-describedby="invite-email-error" @enderror>
+                    <input id="invite-email" type="email" name="email" value="{{ is_string(old('email')) ? old('email') : '' }}" required maxlength="160" autocomplete="email" class="field-control" @error('email') aria-invalid="true" aria-describedby="invite-email-error" @enderror>
                     <x-input-error id="invite-email-error" class="mt-1.5" :messages="$errors->get('email')" />
                 </div>
                 <div class="min-w-0">
@@ -55,7 +55,7 @@
                 </div>
                 <div class="min-w-0">
                     <label for="invite-title" class="field-label mb-1.5">Title <span class="font-normal text-muted">(optional)</span></label>
-                    <input id="invite-title" type="text" name="title" value="{{ old('title') }}" maxlength="100" placeholder="e.g. Academic Affairs Representative" class="field-control" @error('title') aria-invalid="true" aria-describedby="invite-title-error" @enderror>
+                    <input id="invite-title" type="text" name="title" value="{{ is_string(old('title')) ? old('title') : '' }}" maxlength="100" placeholder="e.g. Academic Affairs Representative" class="field-control" @error('title') aria-invalid="true" aria-describedby="invite-title-error" @enderror>
                     <x-input-error id="invite-title-error" class="mt-1.5" :messages="$errors->get('title')" />
                 </div>
                 <label class="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] p-3 text-sm font-medium transition-colors hover:border-[var(--accent)] sm:col-span-2 xl:col-span-1">
@@ -111,7 +111,7 @@
                                     </button>
                                 </form>
                             @endif
-                            @if(!$member->activated_at)
+                            @if(!$member->activated_at && $member->is_active)
                                 <form action="{{ route('union.team.regenerate-invite', $member) }}" method="POST">
                                     @csrf
                                     <button type="submit" class="button-secondary !px-3 !text-xs" aria-label="Reissue invite for {{ $member->name }}">Reissue invite</button>

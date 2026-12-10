@@ -26,6 +26,11 @@ class UnionTeamController extends Controller
     {
         Gate::authorize('manageTeam', CampusCase::class);
 
+        $email = $request->input('email');
+        if (is_string($email)) {
+            $request->merge(['email' => strtolower(trim($email))]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:160', 'unique:users,email'],
@@ -44,9 +49,9 @@ class UnionTeamController extends Controller
 
         User::create([
             'name' => $validated['name'],
-            'email' => strtolower(trim($validated['email'])),
+            'email' => $validated['email'],
             'role' => $validated['role'],
-            'title' => $validated['title'] ?: match ($validated['role']) {
+            'title' => $validated['title'] ?? match ($validated['role']) {
                 User::ROLE_UNION_LEAD => 'Union Lead',
                 User::ROLE_INDEPENDENT_OVERSIGHT => 'Independent Oversight Officer',
                 default => 'Union Reviewer',
@@ -96,10 +101,17 @@ class UnionTeamController extends Controller
 
         $plainToken = Str::random(48);
 
-        $user->update([
-            'invite_token_hash' => hash('sha256', $plainToken),
-            'invite_expires_at' => now()->addHours(48),
-        ]);
+        $updated = User::whereKey($user->id)
+            ->where('is_active', true)
+            ->whereNull('activated_at')
+            ->update([
+                'invite_token_hash' => hash('sha256', $plainToken),
+                'invite_expires_at' => now()->addHours(48),
+            ]);
+
+        if ($updated === 0) {
+            return redirect()->route('union.team.index')->with('error', 'Only active members awaiting setup can receive a new invite.');
+        }
 
         return redirect()
             ->route('union.team.index')

@@ -9,10 +9,11 @@
     $brandFields = ['site_name', 'campus_name', 'portal_subtitle', 'theme_preset', 'primary_color', 'accent_color', 'highlight_color', 'surface_mode', 'glass_intensity', 'motion_preset', 'enable_webgl_glass', 'logo_upload', 'reset_logo'];
     $telegramFields = ['telegram_enabled', 'telegram_union_chat_id', 'telegram_independent_chat_id'];
     $recordWithError = old('_cms_record');
+    $recordWithError = is_string($recordWithError) ? $recordWithError : '';
     $settingsHaveErrors = $errors->any() && $recordWithError === 'settings';
     $errorTab = match (true) {
-        str_starts_with((string) $recordWithError, 'contact-') => 'contacts',
-        str_starts_with((string) $recordWithError, 'category-') => 'categories',
+        str_starts_with($recordWithError, 'contact-') => 'contacts',
+        str_starts_with($recordWithError, 'category-') => 'categories',
         $settingsHaveErrors && $errors->hasAny($brandFields) => 'brand',
         $settingsHaveErrors && $errors->hasAny($telegramFields) => 'telegram',
         $settingsHaveErrors => 'copy',
@@ -29,11 +30,8 @@
         open(section) {
             this.tab = section
             window.history.replaceState(null, '', '#' + section)
-        },
-        keepTab(event) {
-            event.target.action = event.target.action.split('#')[0] + '#' + this.tab
         }
-    }" @submit="keepTab($event)">
+    }">
         <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Portal settings</h1>
@@ -70,7 +68,7 @@
         <form action="{{ route('union.cms.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4" x-show="['brand', 'copy', 'telegram'].includes(tab)" novalidate>
             @csrf
             @method('PATCH')
-            <input type="hidden" name="_cms_record" value="settings">
+            <input type="hidden" name="_cms_tab" x-bind:value="tab">
 
             <section id="brand-section" class="panel divide-y divide-[var(--line)]" x-show="tab === 'brand'" aria-labelledby="appearance-heading">
                 <div class="space-y-4 p-4 sm:p-6">
@@ -201,7 +199,6 @@
                 <h2 id="contacts-heading" class="text-lg font-bold tracking-tight">Add a campus contact</h2>
                 <form action="{{ route('union.cms.contacts.store') }}" method="POST" class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     @csrf
-                    <input type="hidden" name="_cms_record" value="contact-new">
                     @includeIsolated('union.cms-contact-fields', ['contact' => null, 'formId' => 'contact-new', 'showContactErrors' => $recordWithError === 'contact-new'])
                     <div class="flex justify-end sm:col-span-2 xl:col-span-3">
                         <button type="submit" class="button-primary w-full sm:w-auto">Add contact</button>
@@ -224,7 +221,6 @@
                             <form id="{{ $formId }}-update" action="{{ route('union.cms.contacts.update', $contact) }}" method="POST" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                                 @csrf
                                 @method('PATCH')
-                                <input type="hidden" name="_cms_record" value="{{ $formId }}">
                                 @includeIsolated('union.cms-contact-fields', ['contact' => $contact, 'formId' => $formId, 'showContactErrors' => $recordWithError === $formId])
                                 <input type="hidden" name="is_active" value="0">
                                 <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium sm:col-span-2 xl:col-span-3">
@@ -253,7 +249,6 @@
                 <h2 id="categories-heading" class="text-lg font-bold tracking-tight">Add a report category</h2>
                 <form action="{{ route('union.cms.categories.store') }}" method="POST" class="mt-4 grid gap-4 sm:grid-cols-2">
                     @csrf
-                    <input type="hidden" name="_cms_record" value="category-new">
                     @includeIsolated('union.cms-category-fields', ['category' => null, 'formId' => 'category-new', 'showCategoryErrors' => $recordWithError === 'category-new'])
                     <div class="flex justify-end sm:col-span-2">
                         <button type="submit" class="button-primary w-full sm:w-auto">Add category</button>
@@ -275,7 +270,6 @@
                         <form action="{{ route('union.cms.categories.update', $category) }}" method="POST" class="grid gap-4 px-4 pb-4 pt-2 sm:grid-cols-2 sm:px-6 sm:pb-6">
                             @csrf
                             @method('PATCH')
-                            <input type="hidden" name="_cms_record" value="{{ $formId }}">
                             @includeIsolated('union.cms-category-fields', ['category' => $category, 'formId' => $formId, 'showCategoryErrors' => $recordWithError === $formId])
                             <div class="flex justify-end sm:col-span-2">
                                 <button type="submit" class="button-primary w-full sm:w-auto">Save category</button>

@@ -62,6 +62,7 @@ class UnionCmsAndInviteTest extends TestCase
         $lead = User::factory()->unionLead()->create();
 
         $this->actingAs($lead)->patch(route('union.cms.settings.update'), [
+            '_cms_tab' => 'copy',
             'site_name' => 'BiT Voice Portal',
             'campus_name' => 'Bahir Dar Institute of Technology',
             'portal_subtitle' => 'Students’ Union Support Desk',
@@ -90,12 +91,59 @@ class UnionCmsAndInviteTest extends TestCase
             'motion_preset' => 'full',
             'enable_webgl_glass' => '1',
             'telegram_enabled' => '1',
-        ])->assertRedirect(route('union.cms.edit'));
+        ])->assertRedirect(route('union.cms.edit').'#copy');
 
         $this->get('/')
             ->assertOk()
             ->assertSeeText('Speak up safely across BiT.')
             ->assertSeeText('BiT Voice Portal');
+    }
+
+    public function test_cms_actions_return_to_their_section_and_render_malformed_form_values_safely(): void
+    {
+        $this->actingAs(User::factory()->unionLead()->create());
+        $cmsUrl = route('union.cms.edit');
+
+        $this->post(route('union.cms.contacts.store'), [
+            'title' => 'Facilities desk',
+            'office' => 'Facilities',
+            'pathway_type' => 'urgent',
+        ])->assertRedirect($cmsUrl.'#contacts');
+        $this->post(route('union.cms.categories.store'), [
+            'name' => 'Facilities question',
+        ])->assertRedirect($cmsUrl.'#categories');
+
+        $this->post(route('union.cms.contacts.store'), [
+            'title' => ['invalid'],
+            'office' => 'Facilities',
+            'pathway_type' => 'urgent',
+        ])->assertRedirect($cmsUrl.'#contacts')->assertSessionHasErrors('title');
+        $this->get($cmsUrl)->assertOk()->assertSee('contact-new-title-error');
+    }
+
+    public function test_deactivating_a_pending_invite_keeps_it_from_being_redeemed(): void
+    {
+        $this->actingAs(User::factory()->unionLead()->create())->post(route('union.team.invite'), [
+            'name' => 'Pending Reviewer',
+            'email' => 'pending@bit.edu.et',
+            'role' => User::ROLE_UNION_REVIEWER,
+        ])->assertRedirect(route('union.team.index'));
+        $inviteUrl = session('invite_link');
+        $reviewer = User::where('email', 'pending@bit.edu.et')->firstOrFail();
+
+        $this->from(route('union.team.index'))
+            ->patch(route('union.team.toggle-active', $reviewer))
+            ->assertRedirect(route('union.team.index'));
+        auth()->logout();
+
+        $this->get($inviteUrl)->assertNotFound();
+        $this->post($inviteUrl, [
+            'password' => 'BiTUnionStrong2026',
+            'password_confirmation' => 'BiTUnionStrong2026',
+        ])->assertNotFound();
+        $this->assertGuest();
+        $this->assertFalse($reviewer->fresh()->is_active);
+        $this->assertNull($reviewer->fresh()->activated_at);
     }
 
     public function test_cli_bootstrap_command_creates_invited_account(): void

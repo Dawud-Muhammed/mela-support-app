@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\CampusCase;
+use App\Models\CaseUpdate;
 use App\Models\Category;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 class UnionWorkflowAndTelegramTest extends TestCase
@@ -199,5 +203,117 @@ class UnionWorkflowAndTelegramTest extends TestCase
         $this->actingAs($oversight)
             ->get(route('union.cases.show', ['case' => $independentCase->reference]))
             ->assertOk();
+    }
+
+    public function test_inbox_ignores_malformed_filters_and_keeps_valid_filters_in_navigation(): void
+    {
+        $category = Category::firstOrFail();
+        $category->update(['is_active' => false]);
+        $case = $this->makeCase(['category_id' => $category->id]);
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('union.cases.index', ['q' => ['invalid'], 'status' => ['invalid'], 'scope' => ['invalid'], 'category' => ['invalid']]))
+            ->assertOk()
+            ->assertViewHas('filters', [])
+            ->assertSeeText($case->reference);
+
+        $this->get(route('union.cases.index', ['status' => 'unknown', 'scope' => 'sensitive', 'category' => 'invalid']))
+            ->assertOk()
+            ->assertViewHas('filters', [])
+            ->assertSeeText($case->reference);
+
+        $this->get(route('union.cases.index', ['category' => $category->id, 'q' => $case->reference, 'page' => 99]))
+            ->assertOk()
+            ->assertViewHas('filters', ['q' => $case->reference, 'category' => $category->id])
+            ->assertSeeText($category->name.' (inactive)')
+            ->assertSeeText('No cases on this page')
+            ->assertSee(route('union.cases.index', ['q' => $case->reference, 'category' => $category->id, 'page' => 1]));
+    }
+
+    public function test_casework_validation_returns_to_the_case_with_displayable_errors(): void
+    {
+        $case = $this->makeCase();
+        $reviewer = User::factory()->create();
+        $oversight = User::factory()->independentOversight()->create();
+        $caseUrl = route('union.cases.show', $case->reference);
+        $this->actingAs($reviewer);
+
+        $this->patch(route('union.cases.update', $case->reference), [
+            'status' => CampusCase::STATUS_NEW,
+            'assigned_to' => [$reviewer->id],
+            'referred_office' => ['unexpected'],
+        ])->assertRedirect($caseUrl)->assertSessionHasErrors(['assigned_to', 'referred_office']);
+        $this->get($caseUrl)->assertOk()->assertSee('assigned-to-error');
+
+        $this->patch(route('union.cases.update', $case->reference), [
+            'status' => CampusCase::STATUS_NEW,
+            'assigned_to' => $oversight->id,
+        ])->assertRedirect($caseUrl)->assertSessionHasErrors('assigned_to');
+        $this->assertNull($case->fresh()->assigned_to);
+
+        $this->post(route('union.cases.notes.store', $case->reference), [
+            'visibility' => 'internal',
+            'body' => ['unexpected'],
+        ])->assertRedirect($caseUrl)->assertSessionHasErrors('body');
+        $this->get($caseUrl)->assertOk()->assertSee('update-body-error');
+        $this->assertDatabaseCount('case_updates', 0);
+    }
+
+    public function test_editing_a_resolved_case_does_not_change_the_resolver_or_duplicate_assignment_notes(): void
+    {
+        $resolver = User::factory()->create();
+        $editor = User::factory()->create();
+        $case = $this->makeCase([
+            'status' => CampusCase::STATUS_RESOLVED,
+            'assigned_to' => $resolver->id,
+            'resolution_summary' => 'Confirmed resolved.',
+            'resolved_at' => now()->subDay(),
+            'resolved_by' => $resolver->id,
+        ]);
+
+        $this->actingAs($editor)->patch(route('union.cases.update', $case->reference), [
+            'status' => CampusCase::STATUS_RESOLVED,
+            'assigned_to' => (string) $resolver->id,
+            'resolution_summary' => 'Updated resolution wording.',
+        ])->assertRedirect(route('union.cases.show', $case->reference));
+
+        $updated = $case->fresh();
+        $this->assertSame($resolver->id, $updated->resolved_by);
+        $this->assertEquals($case->resolved_at, $updated->resolved_at);
+        $this->assertSame('Updated resolution wording.', $updated->resolution_summary);
+        $this->assertDatabaseCount('case_updates', 0);
+    }
+
+    public function test_failed_case_updates_roll_back_casework_and_discard_response_attachments(): void
+    {
+        config(['case-evidence.disk' => 'local']);
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create());
+        $case = $this->makeCase();
+        CaseUpdate::creating(fn () => throw new RuntimeException('Simulated case timeline write failure.'));
+
+        $this->patch(route('union.cases.update', $case->reference), [
+            'status' => CampusCase::STATUS_UNDER_REVIEW,
+        ])->assertServerError();
+        $this->assertSame(CampusCase::STATUS_NEW, $case->fresh()->status);
+
+        $this->post(route('union.cases.notes.store', $case->reference), [
+            'visibility' => 'public',
+            'body' => 'The case is being reviewed.',
+            'attachments' => [UploadedFile::fake()->image('review.png')],
+        ])->assertServerError();
+        $this->assertDatabaseCount('case_attachments', 0);
+        $this->assertDatabaseCount('case_updates', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    private function makeCase(array $attributes = []): CampusCase
+    {
+        return CampusCase::create(array_replace([
+            'reference' => CampusCase::generateUniqueReference(),
+            'access_code_hash' => CampusCase::generateAccessCode()['hash'],
+            'subject' => 'Union casework fixture',
+            'description' => 'Sample campus report for Union workflow checks.',
+        ], $attributes));
     }
 }

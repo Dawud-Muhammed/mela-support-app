@@ -17,7 +17,7 @@ class UpdateCampusCaseRequest extends FormRequest
     {
         return [
             'status' => ['required', Rule::in(array_keys(CampusCase::STATUSES))],
-            'assigned_to' => ['nullable', 'exists:users,id'],
+            'assigned_to' => ['bail', 'nullable', 'integer', 'exists:users,id'],
             'referred_office' => ['nullable', 'string', 'max:160'],
             'referred_contact' => ['nullable', 'string', 'max:160'],
             'next_follow_up_at' => ['nullable', 'date'],
@@ -31,5 +31,10 @@ class UpdateCampusCaseRequest extends FormRequest
         return [
             'resolution_summary.required_if' => 'Please summarize the confirmed outcome before marking this case resolved.',
         ];
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return route('union.cases.show', ['case' => $this->route('case')->reference]);
     }
 }

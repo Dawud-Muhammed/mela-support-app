@@ -10,6 +10,7 @@ use App\Http\Controllers\UnionInviteController;
 use App\Http\Controllers\UnionTeamController;
 use App\Http\Middleware\AddNoIndexHeaders;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\PrivateCaseHeaders;
 use Illuminate\Support\Facades\Route;
 
 // Public Campus Portal (No account required)
@@ -19,19 +20,22 @@ Route::get('/urgent-help', [PublicPortalController::class, 'urgentHelp'])->name(
 Route::get('/report', [PublicPortalController::class, 'create'])->name('report.create');
 Route::get('/report/independent', [PublicPortalController::class, 'createIndependent'])->name('report.independent');
 Route::post('/report', [PublicPortalController::class, 'store'])->name('report.store');
-Route::get('/report/receipt', [PublicPortalController::class, 'receipt'])->name('report.receipt');
+Route::get('/report/receipt', [PublicPortalController::class, 'receipt'])
+    ->middleware(PrivateCaseHeaders::class)
+    ->name('report.receipt');
 
 // Private Case Tracking (Reference + Private Access Code, never in URL)
-Route::get('/track', [CaseTrackingController::class, 'form'])->name('track.form');
-Route::post('/track', [CaseTrackingController::class, 'lookup'])
-    ->middleware('throttle:12,1')
-    ->name('track.lookup');
-Route::get('/track/{case:reference}', [CaseTrackingController::class, 'show'])->name('track.show');
-Route::post('/track/{case:reference}/updates', [CaseTrackingController::class, 'storeUpdate'])->name('track.updates.store');
-Route::post('/track/{case:reference}/lock', [CaseTrackingController::class, 'forget'])->name('track.forget');
+Route::middleware(PrivateCaseHeaders::class)->group(function () {
+    Route::get('/track', [CaseTrackingController::class, 'form'])->name('track.form');
+    Route::post('/track', [CaseTrackingController::class, 'lookup'])
+        ->middleware('throttle:12,1')
+        ->name('track.lookup');
+    Route::get('/track/{case:reference}', [CaseTrackingController::class, 'show'])->name('track.show');
+    Route::post('/track/{case:reference}/updates', [CaseTrackingController::class, 'storeUpdate'])->name('track.updates.store');
+    Route::post('/track/{case:reference}/lock', [CaseTrackingController::class, 'forget'])->name('track.forget');
 
-// Private Attachment Downloads (Authorized Union Reviewer OR Session-Verified Reporter)
-Route::get('/attachments/{attachment}', CaseAttachmentController::class)->name('attachments.show');
+    Route::get('/attachments/{attachment}', CaseAttachmentController::class)->name('attachments.show');
+});
 
 // Secure Invited Onboarding (No public signup, no default password)
 Route::middleware(['guest', AddNoIndexHeaders::class])->group(function () {

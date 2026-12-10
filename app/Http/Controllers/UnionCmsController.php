@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class UnionCmsController extends Controller
@@ -31,7 +32,9 @@ class UnionCmsController extends Controller
     {
         Gate::authorize('manageCms', CampusCase::class);
 
-        $validated = $request->validate([
+        $section = $request->input('_cms_tab');
+        $section = in_array($section, ['copy', 'telegram'], true) ? $section : null;
+        $validated = $this->validateCmsForm($request, 'settings', $section, [
             'site_name' => ['required', 'string', 'max:80'],
             'campus_name' => ['required', 'string', 'max:120'],
             'portal_subtitle' => ['required', 'string', 'max:120'],
@@ -83,8 +86,7 @@ class UnionCmsController extends Controller
 
         SiteSetting::setMany($payload, 'cms');
 
-        return redirect()
-            ->route('union.cms.edit')
+        return $this->redirectToSettings($section)
             ->with('success', 'Portal UI/UX & CMS settings saved.');
     }
 
@@ -100,8 +102,7 @@ class UnionCmsController extends Controller
             "🧪 <b>Mela Support BiT Portal Test</b>\n\nTelegram group alerting is connected and operational."
         );
 
-        return redirect()
-            ->route('union.cms.edit')
+        return $this->redirectToSettings('telegram')
             ->with(
                 $result['ok'] ? 'success' : 'error',
                 $result['ok']
@@ -114,7 +115,7 @@ class UnionCmsController extends Controller
     {
         Gate::authorize('manageCms', CampusCase::class);
 
-        $validated = $request->validate([
+        $validated = $this->validateCmsForm($request, 'contact-new', 'contacts', [
             'title' => ['required', 'string', 'max:120'],
             'office' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:50'],
@@ -131,14 +132,14 @@ class UnionCmsController extends Controller
             'sort_order' => $validated['sort_order'] ?? 10,
         ]));
 
-        return redirect()->route('union.cms.edit')->with('success', 'Verified BiT contact added.');
+        return $this->redirectToSettings('contacts')->with('success', 'Verified BiT contact added.');
     }
 
     public function updateContact(Request $request, UrgentContact $contact): RedirectResponse
     {
         Gate::authorize('manageCms', CampusCase::class);
 
-        $validated = $request->validate([
+        $validated = $this->validateCmsForm($request, 'contact-'.$contact->id, 'contacts', [
             'title' => ['required', 'string', 'max:120'],
             'office' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:50'],
@@ -154,7 +155,7 @@ class UnionCmsController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]));
 
-        return redirect()->route('union.cms.edit')->with('success', 'Contact updated.');
+        return $this->redirectToSettings('contacts')->with('success', 'Contact updated.');
     }
 
     public function destroyContact(UrgentContact $contact): RedirectResponse
@@ -163,14 +164,14 @@ class UnionCmsController extends Controller
 
         $contact->delete();
 
-        return redirect()->route('union.cms.edit')->with('success', 'Contact removed.');
+        return $this->redirectToSettings('contacts')->with('success', 'Contact removed.');
     }
 
     public function storeCategory(Request $request): RedirectResponse
     {
         Gate::authorize('manageCms', CampusCase::class);
 
-        $validated = $request->validate([
+        $validated = $this->validateCmsForm($request, 'category-new', 'categories', [
             'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:200'],
             'default_sensitive' => ['nullable', 'boolean'],
@@ -191,14 +192,14 @@ class UnionCmsController extends Controller
             'is_active' => true,
         ]);
 
-        return redirect()->route('union.cms.edit')->with('success', 'Report category added.');
+        return $this->redirectToSettings('categories')->with('success', 'Report category added.');
     }
 
     public function updateCategory(Request $request, Category $category): RedirectResponse
     {
         Gate::authorize('manageCms', CampusCase::class);
 
-        $validated = $request->validate([
+        $validated = $this->validateCmsForm($request, 'category-'.$category->id, 'categories', [
             'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:200'],
             'default_sensitive' => ['nullable', 'boolean'],
@@ -212,6 +213,29 @@ class UnionCmsController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]);
 
-        return redirect()->route('union.cms.edit')->with('success', 'Category updated.');
+        return $this->redirectToSettings('categories')->with('success', 'Category updated.');
+    }
+
+    private function redirectToSettings(?string $section): RedirectResponse
+    {
+        return redirect($this->settingsUrl($section));
+    }
+
+    private function validateCmsForm(Request $request, string $record, ?string $section, array $rules): array
+    {
+        $request->merge(['_cms_record' => $record]);
+
+        try {
+            return $request->validate($rules);
+        } catch (ValidationException $exception) {
+            throw $exception->redirectTo($this->settingsUrl($section));
+        }
+    }
+
+    private function settingsUrl(?string $section): string
+    {
+        $fragment = $section === null ? '' : '#'.$section;
+
+        return route('union.cms.edit').$fragment;
     }
 }

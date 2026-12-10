@@ -1,19 +1,18 @@
-@props(['title' => null, 'subtitle' => null])
+@props(['title' => null, 'subtitle' => null, 'scopeFilter' => 'all'])
 
 @php
     $settings = $siteSettings ?? \App\Models\SiteSetting::allSettings();
     $user = auth()->user();
     $isOversight = $user?->isIndependentOversight();
-    $scope = request()->query('scope', 'all');
     $pageTitle = ($title ?? 'Workspace').' · '.$settings['site_name'];
     [$primary, $accent, $highlight] = \App\Models\SiteSetting::portalPalette($settings);
 
     $navigation = [
         'Casework' => [
-            [$isOversight ? 'Oversight Inbox' : 'Case Inbox', 'inbox', route('union.cases.index'), request()->routeIs('union.cases.show') || (request()->routeIs('union.cases.index') && $scope === 'all')],
-            ['Assigned to me', 'check', route('union.cases.index', ['scope' => 'mine']), request()->routeIs('union.cases.index') && $scope === 'mine'],
-            ['Follow-up due', 'clock', route('union.cases.index', ['scope' => 'follow_up_due']), request()->routeIs('union.cases.index') && $scope === 'follow_up_due'],
-            ['Telegram alerts', 'shield-alert', route('union.cases.index', ['scope' => 'telegram_failed']), request()->routeIs('union.cases.index') && $scope === 'telegram_failed'],
+            [$isOversight ? 'Oversight Inbox' : 'Case Inbox', 'inbox', route('union.cases.index'), request()->routeIs('union.cases.show') || (request()->routeIs('union.cases.index') && in_array($scopeFilter, ['all', 'unassigned', 'sensitive'], true))],
+            ['Assigned to me', 'check', route('union.cases.index', ['scope' => 'mine']), request()->routeIs('union.cases.index') && $scopeFilter === 'mine'],
+            ['Follow-up due', 'clock', route('union.cases.index', ['scope' => 'follow_up_due']), request()->routeIs('union.cases.index') && $scopeFilter === 'follow_up_due'],
+            ['Telegram alerts', 'shield-alert', route('union.cases.index', ['scope' => 'telegram_failed']), request()->routeIs('union.cases.index') && $scopeFilter === 'telegram_failed'],
         ],
     ];
     if ($user?->isUnionLead()) {

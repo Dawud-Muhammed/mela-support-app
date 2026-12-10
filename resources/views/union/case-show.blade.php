@@ -1,5 +1,13 @@
 @php
-    $selectedStatus = old('status', $case->status);
+    $oldText = function (string $field, string|int|null $default = null): string {
+        $value = old($field, $default);
+
+        return is_scalar($value) ? (string) $value : '';
+    };
+    $selectedStatus = $oldText('status', $case->status);
+    if (!isset(\App\Models\CampusCase::STATUSES[$selectedStatus])) {
+        $selectedStatus = $case->status;
+    }
     $noteVisibility = old('visibility', 'public') === 'internal' ? 'internal' : 'public';
     $telegramFailed = $case->telegram_status === \App\Models\CampusCase::TELEGRAM_FAILED;
     $telegramPending = $case->telegram_status === \App\Models\CampusCase::TELEGRAM_PENDING;
@@ -139,7 +147,7 @@
                     <select id="assigned_to" name="assigned_to" class="field-control" @error('assigned_to') aria-invalid="true" aria-describedby="assigned-to-error" @enderror>
                         <option value="">Unassigned</option>
                         @foreach ($assignableUsers as $member)
-                            <option value="{{ $member->id }}" @selected((string) old('assigned_to', $case->assigned_to) === (string) $member->id)>
+                            <option value="{{ $member->id }}" @selected($oldText('assigned_to', $case->assigned_to) === (string) $member->id)>
                                 {{ $member->name }} ({{ $member->title ?: $member->roleLabel() }})
                             </option>
                         @endforeach
@@ -149,31 +157,31 @@
 
                 <div class="min-w-0">
                     <label for="referred_office" class="field-label mb-1.5">Office contacted</label>
-                    <input id="referred_office" name="referred_office" type="text" maxlength="160" value="{{ old('referred_office', $case->referred_office) }}" placeholder="e.g. Registrar’s office" class="field-control" @error('referred_office') aria-invalid="true" aria-describedby="referred-office-error" @enderror>
+                    <input id="referred_office" name="referred_office" type="text" maxlength="160" value="{{ $oldText('referred_office', $case->referred_office) }}" placeholder="e.g. Registrar’s office" class="field-control" @error('referred_office') aria-invalid="true" aria-describedby="referred-office-error" @enderror>
                     <x-input-error id="referred-office-error" class="mt-1.5" :messages="$errors->get('referred_office')" />
                 </div>
 
                 <div class="min-w-0">
                     <label for="referred_contact" class="field-label mb-1.5">Staff member contacted</label>
-                    <input id="referred_contact" name="referred_contact" type="text" maxlength="160" value="{{ old('referred_contact', $case->referred_contact) }}" class="field-control" @error('referred_contact') aria-invalid="true" aria-describedby="referred-contact-error" @enderror>
+                    <input id="referred_contact" name="referred_contact" type="text" maxlength="160" value="{{ $oldText('referred_contact', $case->referred_contact) }}" class="field-control" @error('referred_contact') aria-invalid="true" aria-describedby="referred-contact-error" @enderror>
                     <x-input-error id="referred-contact-error" class="mt-1.5" :messages="$errors->get('referred_contact')" />
                 </div>
 
                 <div class="min-w-0">
                     <label for="next_follow_up_at" class="field-label mb-1.5">Next follow-up</label>
-                    <input id="next_follow_up_at" name="next_follow_up_at" type="datetime-local" value="{{ old('next_follow_up_at', $case->next_follow_up_at?->format('Y-m-d\TH:i')) }}" class="field-control" @error('next_follow_up_at') aria-invalid="true" aria-describedby="next-follow-up-at-error" @enderror>
+                    <input id="next_follow_up_at" name="next_follow_up_at" type="datetime-local" value="{{ $oldText('next_follow_up_at', $case->next_follow_up_at?->format('Y-m-d\TH:i')) }}" class="field-control" @error('next_follow_up_at') aria-invalid="true" aria-describedby="next-follow-up-at-error" @enderror>
                     <x-input-error id="next-follow-up-at-error" class="mt-1.5" :messages="$errors->get('next_follow_up_at')" />
                 </div>
 
                 <div class="min-w-0 sm:col-span-2 xl:col-span-1" x-show="status === 'resolved'" @if($selectedStatus !== 'resolved') x-cloak @endif>
                     <label for="resolution_summary" class="field-label mb-1.5">Confirmed outcome summary</label>
-                    <textarea id="resolution_summary" name="resolution_summary" rows="3" maxlength="3000" :required="status === 'resolved'" placeholder="Summarize the confirmed resolution" class="field-control" @error('resolution_summary') aria-invalid="true" aria-describedby="resolution-summary-error" @enderror>{{ old('resolution_summary', $case->resolution_summary) }}</textarea>
+                    <textarea id="resolution_summary" name="resolution_summary" rows="3" maxlength="3000" :required="status === 'resolved'" placeholder="Summarize the confirmed resolution" class="field-control" @error('resolution_summary') aria-invalid="true" aria-describedby="resolution-summary-error" @enderror>{{ $oldText('resolution_summary', $case->resolution_summary) }}</textarea>
                     <x-input-error id="resolution-summary-error" class="mt-1.5" :messages="$errors->get('resolution_summary')" />
                 </div>
 
                 <div class="min-w-0 sm:col-span-2 xl:col-span-1">
                     <label for="public_note" class="field-label mb-1.5">Public status message <span class="font-normal text-muted">(optional)</span></label>
-                    <textarea id="public_note" name="public_note" rows="3" maxlength="3000" placeholder="Add a message for the reporter’s tracker" class="field-control" @error('public_note') aria-invalid="true" aria-describedby="public-note-error" @enderror>{{ old('public_note') }}</textarea>
+                    <textarea id="public_note" name="public_note" rows="3" maxlength="3000" placeholder="Add a message for the reporter’s tracker" class="field-control" @error('public_note') aria-invalid="true" aria-describedby="public-note-error" @enderror>{{ $oldText('public_note') }}</textarea>
                     <x-input-error id="public-note-error" class="mt-1.5" :messages="$errors->get('public_note')" />
                 </div>
 
@@ -243,7 +251,7 @@
 
                 <div>
                     <label for="update-body" class="field-label mb-1.5">Message</label>
-                    <textarea id="update-body" name="body" rows="4" required minlength="2" maxlength="3000" class="field-control" @error('body') aria-invalid="true" aria-describedby="update-body-error" @enderror>{{ old('body') }}</textarea>
+                    <textarea id="update-body" name="body" rows="4" required minlength="2" maxlength="3000" class="field-control" @error('body') aria-invalid="true" aria-describedby="update-body-error" @enderror>{{ $oldText('body') }}</textarea>
                     <x-input-error id="update-body-error" class="mt-1.5" :messages="$errors->get('body')" />
                 </div>
 

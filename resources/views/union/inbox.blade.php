@@ -1,7 +1,7 @@
 @php
     $user = auth()->user();
     $isOversight = $user->isIndependentOversight();
-    $hasFilters = $search !== '' || $statusFilter !== 'all' || ($categoryFilter && $categoryFilter !== 'all') || $scopeFilter !== 'all';
+    $hasFilters = $filters !== [];
     $metrics = [
         'all' => ['All cases', 'bg-slate-400'],
         'new' => ['New', 'bg-sky-500'],
@@ -11,7 +11,7 @@
         'resolved' => ['Resolved', 'bg-emerald-500'],
     ];
 @endphp
-<x-union-layout :title="$isOversight ? 'Oversight Case Inbox' : 'Students’ Union Inbox'">
+<x-union-layout :title="$isOversight ? 'Oversight Case Inbox' : 'Students’ Union Inbox'" :scope-filter="$scopeFilter">
     <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{{ $isOversight ? 'Oversight Case Inbox' : 'Students’ Union Inbox' }}</h1>
@@ -25,7 +25,7 @@
     <nav class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6" aria-label="Filter cases by status">
         @foreach ($metrics as $status => [$label, $dot])
             @php($selected = $statusFilter === $status)
-            <a href="{{ route('union.cases.index', array_merge(request()->except('page'), ['status' => $status])) }}"
+            <a href="{{ route('union.cases.index', array_merge($filters, ['status' => $status])) }}"
                 @if($selected) aria-current="true" @endif
                 class="rounded-xl border px-3.5 py-3 transition-colors sm:px-4 {{ $selected ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--accent)] hover:bg-[var(--surface-subtle)]' }}">
                 <span class="flex items-center gap-2 text-xs font-semibold {{ $selected ? '' : 'text-muted' }}">
@@ -70,21 +70,16 @@
                 <select id="case-category" name="category" class="field-control">
                     <option value="all">All categories</option>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected((string) $categoryFilter === (string) $category->id)>{{ $category->name }}</option>
+                        <option value="{{ $category->id }}" @selected((int) $category->id === $categoryFilter)>{{ $category->name }}{{ $category->is_active ? '' : ' (inactive)' }}</option>
                     @endforeach
                 </select>
             </div>
             <div class="min-w-0">
                 <label for="case-scope" class="field-label mb-1.5">Scope</label>
                 <select id="case-scope" name="scope" class="field-control">
-                    <option value="all" @selected($scopeFilter === 'all')>All assignees</option>
-                    <option value="mine" @selected($scopeFilter === 'mine')>Assigned to me</option>
-                    <option value="unassigned" @selected($scopeFilter === 'unassigned')>Unassigned</option>
-                    <option value="follow_up_due" @selected($scopeFilter === 'follow_up_due')>Follow-up due (24h / overdue)</option>
-                    @if($user->canViewSensitiveCases())
-                        <option value="sensitive" @selected($scopeFilter === 'sensitive')>Sensitive only</option>
-                    @endif
-                    <option value="telegram_failed" @selected($scopeFilter === 'telegram_failed')>Telegram failed</option>
+                    @foreach ($scopeOptions as $scope => $label)
+                        <option value="{{ $scope }}" @selected($scopeFilter === $scope)>{{ $label }}</option>
+                    @endforeach
                 </select>
             </div>
             <div class="flex gap-2 sm:col-span-2 xl:col-span-1">
@@ -106,10 +101,16 @@
                 <div class="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                     <x-icon name="inbox" class="h-6 w-6" />
                 </div>
-                <h3 class="mt-4 text-base font-bold">{{ $hasFilters ? 'No cases match these filters' : 'No reports yet' }}</h3>
-                <p class="mx-auto mt-1 max-w-sm text-sm text-muted">{{ $hasFilters ? 'Try a different search or reset the filters.' : 'New campus reports will appear here for review.' }}</p>
-                @if($hasFilters)
+                @if($cases->total() > 0)
+                    <h3 class="mt-4 text-base font-bold">No cases on this page</h3>
+                    <a href="{{ $cases->url(1) }}" class="button-secondary mt-4">Back to first page</a>
+                @elseif($hasFilters)
+                    <h3 class="mt-4 text-base font-bold">No cases match these filters</h3>
+                    <p class="mx-auto mt-1 max-w-sm text-sm text-muted">Try a different search or reset the filters.</p>
                     <a href="{{ route('union.cases.index') }}" class="button-secondary mt-4">Reset filters</a>
+                @else
+                    <h3 class="mt-4 text-base font-bold">No reports yet</h3>
+                    <p class="mx-auto mt-1 max-w-sm text-sm text-muted">New campus reports will appear here for review.</p>
                 @endif
             </div>
         @else

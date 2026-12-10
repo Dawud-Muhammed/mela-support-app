@@ -12,6 +12,7 @@ use App\Services\UnionAlertService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -70,77 +71,86 @@ class PublicPortalController extends Controller
         UnionAlertService $alerts,
     ): RedirectResponse {
         $validated = $request->validated();
-        $category = Category::findOrFail($validated['category_id']);
-        $pathway = ($validated['pathway'] ?? CampusCase::PATHWAY_UNION) === CampusCase::PATHWAY_INDEPENDENT
-            ? CampusCase::PATHWAY_INDEPENDENT
-            : CampusCase::PATHWAY_UNION;
-
+        $pathway = $validated['pathway'] ?? CampusCase::PATHWAY_UNION;
         $isAnonymous = $validated['identity_mode'] === 'anonymous';
-        $isSensitive = $pathway === CampusCase::PATHWAY_INDEPENDENT
-            || $category->default_sensitive
-            || $request->boolean('is_sensitive');
 
         $reference = CampusCase::generateUniqueReference();
         $accessCode = CampusCase::generateAccessCode();
 
-        $storedAttachments = [];
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $uploadedFile) {
-                $storedAttachments[] = $files->storeCaseAttachment($uploadedFile);
-            }
+        try {
+            $storedAttachments = $files->storeCaseAttachments($validated['attachments'] ?? []);
+        } catch (Throwable $exception) {
+            Log::warning('Case evidence storage failed.', ['exception_type' => $exception::class]);
+
+            throw ValidationException::withMessages([
+                'attachments' => 'We could not save your evidence. Reattach the files and try again, or submit the report without them.',
+            ])->status(503);
         }
 
-        $case = DB::transaction(function () use (
-            $validated,
-            $category,
-            $pathway,
-            $isAnonymous,
-            $isSensitive,
-            $reference,
-            $accessCode,
-            $storedAttachments,
-        ) {
-            $case = CampusCase::create([
-                'reference' => $reference,
-                'access_code_hash' => $accessCode['hash'],
-                'pathway' => $pathway,
-                'category_id' => $category->id,
-                'subject' => $validated['subject'],
-                'description' => $validated['description'],
-                'incident_date' => $validated['incident_date'] ?? null,
-                'location' => $validated['location'] ?? null,
-                'is_anonymous' => $isAnonymous,
-                'is_sensitive' => $isSensitive,
-                'reporter_type' => $isAnonymous ? null : ($validated['reporter_type'] ?? 'student'),
-                'reporter_name' => $isAnonymous ? null : ($validated['reporter_name'] ?? null),
-                'reporter_id_number' => $isAnonymous ? null : ($validated['reporter_id_number'] ?? null),
-                'reporter_department' => $isAnonymous ? null : ($validated['reporter_department'] ?? null),
-                'reporter_contact' => $isAnonymous ? null : ($validated['reporter_contact'] ?? null),
-                'status' => CampusCase::STATUS_NEW,
-                'telegram_status' => CampusCase::TELEGRAM_PENDING,
-            ]);
+        try {
+            $case = DB::transaction(function () use (
+                $validated,
+                $pathway,
+                $isAnonymous,
+                $reference,
+                $accessCode,
+                $storedAttachments,
+            ) {
+                $category = Category::query()->where('is_active', true)->lockForUpdate()->find($validated['category_id']);
 
-            foreach ($storedAttachments as $attachment) {
-                $case->attachments()->create(array_merge($attachment, [
-                    'uploaded_by_type' => 'reporter',
-                ]));
-            }
+                if (! $category) {
+                    throw ValidationException::withMessages([
+                        'category_id' => 'Choose an available report category.',
+                    ]);
+                }
 
-            CaseUpdate::create([
-                'campus_case_id' => $case->id,
-                'author_role' => 'system',
-                'is_internal' => false,
-                'status_to' => CampusCase::STATUS_NEW,
-                'body' => $pathway === CampusCase::PATHWAY_INDEPENDENT
-                    ? 'Report received via the Independent BiT Oversight pathway.'
-                    : 'Report received by the BiT Students’ Union inbox.',
-            ]);
+                $case = CampusCase::create([
+                    'reference' => $reference,
+                    'access_code_hash' => $accessCode['hash'],
+                    'pathway' => $pathway,
+                    'category_id' => $category->id,
+                    'subject' => $validated['subject'],
+                    'description' => $validated['description'],
+                    'incident_date' => $validated['incident_date'] ?? null,
+                    'location' => $validated['location'] ?? null,
+                    'is_anonymous' => $isAnonymous,
+                    'is_sensitive' => $pathway === CampusCase::PATHWAY_INDEPENDENT
+                        || $category->default_sensitive
+                        || ($validated['is_sensitive'] ?? false),
+                    'reporter_type' => $isAnonymous ? null : ($validated['reporter_type'] ?? 'student'),
+                    'reporter_name' => $isAnonymous ? null : ($validated['reporter_name'] ?? null),
+                    'reporter_id_number' => $isAnonymous ? null : ($validated['reporter_id_number'] ?? null),
+                    'reporter_department' => $isAnonymous ? null : ($validated['reporter_department'] ?? null),
+                    'reporter_contact' => $isAnonymous ? null : ($validated['reporter_contact'] ?? null),
+                    'status' => CampusCase::STATUS_NEW,
+                    'telegram_status' => CampusCase::TELEGRAM_PENDING,
+                ]);
 
-            return $case;
-        });
+                foreach ($storedAttachments as $attachment) {
+                    $case->attachments()->create(array_merge($attachment, [
+                        'uploaded_by_type' => 'reporter',
+                    ]));
+                }
+
+                CaseUpdate::create([
+                    'campus_case_id' => $case->id,
+                    'author_role' => 'system',
+                    'is_internal' => false,
+                    'status_to' => CampusCase::STATUS_NEW,
+                    'body' => $pathway === CampusCase::PATHWAY_INDEPENDENT
+                        ? 'Report received via the Independent BiT Oversight pathway.'
+                        : 'Report received by the BiT Students’ Union inbox.',
+                ]);
+
+                return $case->setRelation('category', $category);
+            });
+        } catch (Throwable $exception) {
+            $files->discardCaseAttachments($storedAttachments);
+
+            throw $exception;
+        }
 
         try {
-            $case->load('category');
             $alerts->sendNewCaseAlert($case);
         } catch (Throwable $e) {
             Log::warning('Telegram alert dispatch failed after case save: '.$e->getMessage(), [
@@ -154,7 +164,7 @@ class PublicPortalController extends Controller
             'pathway' => $case->pathway,
             'is_sensitive' => $case->is_sensitive,
             'is_anonymous' => $case->is_anonymous,
-            'category_name' => $category->name,
+            'category_name' => $case->category->name,
             'submitted_at' => $case->created_at->format('M j, Y · g:i A'),
         ]);
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +15,7 @@ class UnionInviteController extends Controller
 {
     public function show(string $token): View
     {
-        $user = $this->findValidInvite($token);
+        $user = $this->validInvites($token)->first();
 
         abort_if(! $user, 404, 'This invitation link is invalid or has expired.');
 
@@ -26,7 +27,7 @@ class UnionInviteController extends Controller
 
     public function complete(Request $request, string $token): RedirectResponse
     {
-        $user = $this->findValidInvite($token);
+        $user = $this->validInvites($token)->first();
 
         abort_if(! $user, 404, 'This invitation link is invalid or has expired.');
 
@@ -34,30 +35,29 @@ class UnionInviteController extends Controller
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
         ]);
 
-        $user->forceFill([
+        $updated = $this->validInvites($token)->whereKey($user->id)->update([
             'password' => Hash::make($validated['password']),
             'email_verified_at' => $user->email_verified_at ?? now(),
             'activated_at' => now(),
             'invite_token_hash' => null,
             'invite_expires_at' => null,
-            'is_active' => true,
-        ])->save();
+        ]);
+        abort_unless($updated === 1, 404, 'This invitation link is invalid or has expired.');
 
-        Auth::login($user);
+        Auth::login($user->refresh());
         $request->session()->regenerate();
 
         return redirect()->route('union.cases.index')
             ->with('success', 'Account activated. Welcome to the BiT reporting workspace.');
     }
 
-    private function findValidInvite(string $token): ?User
+    private function validInvites(string $token): Builder
     {
-        if (strlen($token) < 20) {
-            return null;
-        }
+        abort_if(strlen($token) < 20, 404, 'This invitation link is invalid or has expired.');
 
         return User::where('invite_token_hash', hash('sha256', $token))
             ->where('invite_expires_at', '>', now())
-            ->first();
+            ->where('is_active', true)
+            ->whereNull('activated_at');
     }
 }
