@@ -1,11 +1,29 @@
 document.addEventListener('DOMContentLoaded', () => {
-  lucide.createIcons();
-
   const sidebar = document.querySelector('[data-sidebar]');
   const menuBtn = document.querySelector('.mobile-menu-btn');
   const closeBtn = document.querySelector('.close-sidebar-btn');
   const collapseBtn = document.querySelector('[data-sidebar-toggle]');
   const folderToggles = document.querySelectorAll('[data-bs-toggle="collapse"]');
+
+  if (window.lucide) {
+    window.lucide.createIcons();
+  } else if (menuBtn) {
+    menuBtn.textContent = 'Menu';
+  }
+
+  document.querySelectorAll('input[type="file"][data-max-upload-kib]').forEach((input) => {
+    const limit = Number(input.dataset.maxUploadKib);
+
+    input.addEventListener('change', () => {
+      const tooLarge = input.files[0]?.size > limit * 1024;
+      input.setCustomValidity(tooLarge ? `Choose a file up to ${limit / 1024} MiB.` : '');
+
+      if (tooLarge) {
+        input.reportValidity();
+      }
+    });
+  });
+
   if (collapseBtn && sidebar) {
     collapseBtn.addEventListener('click', () => {
       sidebar.classList.toggle('sidebar-collapsed');

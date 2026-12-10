@@ -68,6 +68,19 @@ class TicketPolicy
         return false;
     }
 
+    public function updateStatus(User $user, Ticket $ticket): bool
+    {
+        return $user->role === 'technician'
+            && $user->id === $ticket->assigned_technician_id
+            && $ticket->status !== 'closed';
+    }
+
+    public function verifyResolution(User $user, Ticket $ticket): bool
+    {
+        return $user->id === $ticket->user_id
+            && $ticket->status === 'resolved';
+    }
+
     /**
      * Determine whether the user can delete the model.
      */

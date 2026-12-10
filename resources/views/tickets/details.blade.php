@@ -1,3 +1,4 @@
+@inject('evidenceFiles', 'App\Services\FileUploadService')
 <x-app-layout title="Ticket {{ $ticket->tracking_id }}" css='css/style-78.css'>
     <div class="flex-1">
         <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/70 backdrop-blur-xl">
@@ -14,7 +15,7 @@
             </div>
             
             <!-- 🔒 ONLY TECHNICIANS CAN SEE THE RESOLVE BUTTON -->
-            @if(auth()->user()->role === 'technician' && $ticket->status !== 'closed' && $ticket->status !== 'resolved' && auth()->id() !== $ticket->user_id)
+            @if(auth()->user()->can('updateStatus', $ticket) && $ticket->status !== 'resolved')
                 <button class="rounded-2xl bg-[var(--color-action)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
                     Resolve Case
                 </button>
@@ -61,7 +62,7 @@
         <main class="px-6 py-10">
 
           <!-- 🚨 TECHNICIAN ACTION PANEL (STRICTLY FOR TECHNICIANS ONLY) 🚨 -->
-          @if(auth()->user()->role === 'technician' && $ticket->status !== 'closed' )
+          @can('updateStatus', $ticket)
           <section class="mb-8 rounded-[2rem] border-2 border-[var(--color-primary)] bg-indigo-50/50 p-6 shadow-sm">
             <div class="flex items-center justify-between">
               <div>
@@ -77,16 +78,24 @@
                 <div>
                     <label class="text-sm font-medium">Change Status</label>
                     <select id="status-select" name="status" class="mt-2 w-full rounded-2xl border border-slate-200/70 bg-white px-4 py-3 text-sm focus:border-[var(--color-primary)] outline-none">
-                        <option value="assigned" {{ $ticket->status === 'assigned' ? 'selected' : '' }}>Assigned to Me</option>
-                        <option value="in_progress" {{ $ticket->status === 'in_progress' ? 'selected' : '' }}>On Site / Working</option>
-                        <option value="resolved" {{ $ticket->status === 'resolved' ? 'selected' : '' }}>Resolved (Upload Proof)</option>
+                        <option value="assigned" @selected(old('status', $ticket->status) === 'assigned')>Assigned to Me</option>
+                        <option value="in_progress" @selected(old('status', $ticket->status) === 'in_progress')>On Site / Working</option>
+                        <option value="resolved" @selected(old('status', $ticket->status) === 'resolved')>Resolved (Upload Proof)</option>
                     </select>
                 </div>
 
                 <!-- 📸 HIDDEN FILE UPLOAD (Only shows when Resolved is selected) -->
-                <div id="evidence-upload-box" class="{{ $ticket->status === 'resolved' ? '' : 'hidden' }}">
+                <div id="evidence-upload-box" class="{{ old('status', $ticket->status) === 'resolved' ? '' : 'hidden' }}">
                     <label class="text-sm font-medium text-[var(--color-primary)]">Resolution Photo <span class="text-red-500">*</span></label>
-                    <input type="file" name="resolution_evidence" accept="image/*" class="mt-2 w-full text-sm text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                    <input type="file" name="resolution_evidence" accept="image/*"
+                           @if (config('ticket-evidence.max_upload_kib')) data-max-upload-kib="{{ config('ticket-evidence.max_upload_kib') }}" @endif
+                           class="mt-2 w-full text-sm text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                    @if (config('ticket-evidence.max_upload_kib'))
+                      <p class="mt-1 text-xs text-slate-500">Choose an image up to {{ config('ticket-evidence.max_upload_kib') / 1024 }} MiB.</p>
+                    @endif
+                    @error('resolution_evidence')
+                      <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="flex gap-3 h-full items-end">
@@ -97,20 +106,26 @@
             </form>
 
             <script>
-                document.getElementById('status-select').addEventListener('change', function() {
+                (() => {
+                    const status = document.getElementById('status-select');
                     const box = document.getElementById('evidence-upload-box');
-                    if(this.value === 'resolved') {
-                        box.classList.remove('hidden');
-                    } else {
-                        box.classList.add('hidden');
-                    }
-                });
+                    const photo = box.querySelector('input[type="file"]');
+                    const updatePhotoField = () => {
+                        const needsPhoto = status.value === 'resolved';
+                        box.classList.toggle('hidden', !needsPhoto);
+                        photo.disabled = !needsPhoto;
+                        photo.required = needsPhoto;
+                    };
+
+                    status.addEventListener('change', updatePhotoField);
+                    updatePhotoField();
+                })();
             </script>
           </section>
-          @endif
+          @endcan
           <!-- 🚨 END TECHNICIAN ACTION PANEL 🚨 -->
           <!-- ⚖️ REPORTER VERIFICATION PANEL (For whoever created the ticket) ⚖️ -->
-         @if(auth()->id() === $ticket->user_id && $ticket->status === 'resolved')
+          @can('verifyResolution', $ticket)
           <section class="mb-8 rounded-[2rem] border-2 border-emerald-500 bg-emerald-50/30 p-6 shadow-sm">
             <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                 <div>
@@ -136,7 +151,7 @@
                 </form>
             </div>
           </section>
-          @endif
+          @endcan
 
           <section class="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
               
@@ -215,24 +230,26 @@
                     
                     <!-- BEFORE (User Upload) -->
                     @if($ticket->evidence_path)
+                    @php($problemEvidenceUrl = $evidenceFiles->url($ticket->evidence_path, $ticket, 'problem'))
                     <div class="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-sm flex flex-col">
                         <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400 mb-3 flex items-center gap-2">
                             <i data-lucide="image" class="h-3 w-3"></i> Before (Issue)
                         </p>
-                        <a href="{{ asset('storage/' . $ticket->evidence_path) }}" target="_blank" class="block overflow-hidden rounded-xl border border-slate-200 hover:opacity-90 transition flex-1">
-                            <img src="{{ asset('storage/' . $ticket->evidence_path) }}" alt="Problem Evidence" class="w-full h-full object-cover min-h-[150px] max-h-48" />
+                        <a href="{{ $problemEvidenceUrl }}" target="_blank" class="block overflow-hidden rounded-xl border border-slate-200 hover:opacity-90 transition flex-1">
+                            <img src="{{ $problemEvidenceUrl }}" alt="Problem Evidence" class="w-full h-full object-cover min-h-[150px] max-h-48" />
                         </a>
                     </div>
                     @endif
 
                     <!-- AFTER (Technician Upload) -->
                     @if($ticket->resolution_evidence_path)
+                    @php($resolutionEvidenceUrl = $evidenceFiles->url($ticket->resolution_evidence_path, $ticket, 'resolution'))
                     <div class="rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-5 shadow-sm flex flex-col">
                         <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-600 mb-3 flex items-center gap-2">
                             <i data-lucide="check-square" class="h-3 w-3"></i> After (Resolved)
                         </p>
-                        <a href="{{ asset('storage/' . $ticket->resolution_evidence_path) }}" target="_blank" class="block overflow-hidden rounded-xl border border-emerald-200 hover:opacity-90 transition flex-1">
-                            <img src="{{ asset('storage/' . $ticket->resolution_evidence_path) }}" alt="Resolution Evidence" class="w-full h-full object-cover min-h-[150px] max-h-48" />
+                        <a href="{{ $resolutionEvidenceUrl }}" target="_blank" class="block overflow-hidden rounded-xl border border-emerald-200 hover:opacity-90 transition flex-1">
+                            <img src="{{ $resolutionEvidenceUrl }}" alt="Resolution Evidence" class="w-full h-full object-cover min-h-[150px] max-h-48" />
                         </a>
                     </div>
                     @endif

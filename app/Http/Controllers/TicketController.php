@@ -136,8 +136,7 @@ class TicketController extends Controller
     // // 2. ADD THIS BRAND NEW METHOD FOR THE CITIZEN
      public function verifyResolution(Request $request, Ticket $ticket, TicketNotificationService $notifier)
      {
-         // Only the owner of the ticket can verify it
-         Gate::authorize('view', $ticket);
+         Gate::authorize('verifyResolution', $ticket);
 
          $validated = $request->validate(['action' => 'required|in:confirm,reject']);
 

@@ -72,53 +72,14 @@
 			</div>
 			
 			<div class="mt-6 space-y-4">
-                {{-- 🧠 THE BRAIN: Fetch the 3 most recent tickets that are NOT closed --}}
                 @php
-                    $pulseTickets = \App\Models\Ticket::with('assignedTechnician')
-                        ->where('status', '!=', 'closed')
-                        ->latest()
-                        ->take(3)
-                        ->get();
+                    $activeTicketCount = \App\Models\Ticket::where('status', '!=', 'closed')->count();
                 @endphp
 
-                @forelse($pulseTickets as $ticket)
-                    <div class="rounded-2xl border border-slate-200/70 bg-white/80 p-4 transition-all hover:bg-white hover:shadow-sm">
-                        
-                        {{-- Priority Color Logic --}}
-                        @if($ticket->priority === 'urgent' || $ticket->priority === 'high')
-                            <p class="text-xs uppercase tracking-[0.2em] text-[var(--color-urgent)] font-bold">
-                                {{ ucfirst($ticket->priority) }} Priority
-                            </p>
-                        @else
-                            <p class="text-xs uppercase tracking-[0.2em] text-slate-400 font-bold">
-                                {{ ucfirst($ticket->priority) }} Priority
-                            </p>
-                        @endif
-
-                        {{-- Ticket Subject and Building --}}
-                        <p class="mt-2 text-lg font-semibold truncate" title="{{ $ticket->subject }}">
-                            {{ $ticket->subject }} - {{ $ticket->building }}
-                        </p>
-                        
-                        {{-- Assignment and Status --}}
-                        <p class="text-sm text-slate-500">
-                            @if($ticket->assignedTechnician)
-                                Assigned to {{ $ticket->assignedTechnician->name }}
-                            @else
-                                <span class="text-amber-600 font-medium">Pending Assignment</span>
-                            @endif 
-                            • 
-                            <span class="capitalize">{{ str_replace('_', ' ', $ticket->status) }}</span>
-                        </p>
-                    </div>
-                @empty
-                    {{-- Empty State (When the campus is perfectly fine) --}}
-                    <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-6 text-center">
-                        <i data-lucide="check-circle" class="mx-auto h-6 w-6 text-emerald-500 opacity-50 mb-2"></i>
-                        <p class="text-sm font-medium text-slate-500">All quiet on campus!</p>
-                        <p class="text-xs text-slate-400">No active issues at the moment.</p>
-                    </div>
-                @endforelse
+                <div class="rounded-2xl border border-slate-200/70 bg-white/80 p-4">
+                    <p class="text-2xl font-semibold">{{ $activeTicketCount }}</p>
+                    <p class="text-sm text-slate-500">{{ Str::plural('Active ticket', $activeTicketCount) }} across campus</p>
+                </div>
 			</div>
 		</div>
 		</section>

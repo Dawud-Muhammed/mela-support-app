@@ -215,7 +215,12 @@
                     </div>
                   </div>
                   <div class="mt-4">
-                      <input type="file" required name="evidence" accept=".jpg,.jpeg,.png,.pdf" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[var(--color-primary)] file:text-white hover:file:bg-indigo-700" />
+                      <input type="file" required name="evidence" accept=".jpg,.jpeg,.png"
+                             @if (config('ticket-evidence.max_upload_kib')) data-max-upload-kib="{{ config('ticket-evidence.max_upload_kib') }}" @endif
+                             class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[var(--color-primary)] file:text-white hover:file:bg-indigo-700" />
+                      @if (config('ticket-evidence.max_upload_kib'))
+                        <p class="mt-1 text-xs text-slate-500">Choose a JPEG or PNG up to {{ config('ticket-evidence.max_upload_kib') / 1024 }} MiB.</p>
+                      @endif
                   </div>
                 </div>
 

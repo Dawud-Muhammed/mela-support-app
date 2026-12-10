@@ -22,16 +22,9 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        // Check the user's role and redirect them to their specific workspace
-        $user = Auth::user();
-
-        $redirectUrl = match ($user->role) {
-        // Since we built a smart, unified dashboard, EVERYONE goes there!
-        // The DashboardController will securely decide what they see based on their role.
-        'admin'   => route('dashboard'),
-        'agent'   => route('dashboard'),
-        'citizen' => route('dashboard'), 
-        default   => route('landing'),
+        $redirectUrl = match ($request->user()->role) {
+            'admin', 'technician', 'user' => route('dashboard', absolute: false),
+            default => route('landing', absolute: false),
         };
 
         return redirect()->intended($redirectUrl);

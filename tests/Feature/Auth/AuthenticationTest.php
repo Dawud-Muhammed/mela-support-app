@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -17,27 +18,53 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    #[DataProvider('loginRoles')]
+    public function test_users_can_authenticate_using_the_login_screen(string $role): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => $role]);
 
         $response = $this->post('/login', [
             'email' => $user->email,
             'password' => 'password',
         ]);
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirectToRoute('dashboard');
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSeeText('Welcome back, '.$user->name);
+    }
+
+    public static function loginRoles(): array
+    {
+        return [
+            'administrator' => ['admin'],
+            'technician' => ['technician'],
+            'requester' => ['user'],
+        ];
+    }
+
+    public function test_users_are_redirected_to_the_page_they_requested_before_signing_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->get('/profile')->assertRedirectToRoute('login');
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirectToRoute('profile.edit');
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();
 
-        $this->post('/login', [
+        $this->from('/login')->post('/login', [
             'email' => $user->email,
             'password' => 'wrong-password',
-        ]);
+        ])->assertRedirectToRoute('login')->assertSessionHasErrors('email');
 
         $this->assertGuest();
     }
@@ -50,5 +77,6 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+        $this->get('/dashboard')->assertRedirectToRoute('login');
     }
 }

@@ -11,7 +11,7 @@ class UpdateTicketStatusRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('updateStatus', $this->route('ticket')) ?? false;
     }
 
     /**
@@ -21,9 +21,11 @@ class UpdateTicketStatusRequest extends FormRequest
      */
     public function rules(): array
     {
+        $maxUpload = config('ticket-evidence.max_upload_kib') ?? 5120;
+
         return [
-            'status' => 'required|in:open,assigned,in_progress,resolved,closed',
-            'resolution_evidence' => 'required|image|max:5120',
+            'status' => 'required|in:assigned,in_progress,resolved',
+            'resolution_evidence' => "required_if:status,resolved|image|max:{$maxUpload}",
         ];
     }
 }

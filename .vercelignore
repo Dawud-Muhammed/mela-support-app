@@ -1,0 +1,14 @@
+/.env
+/.env.*
+/.git/
+/.ngrok.exe.old
+/auth.json
+*.sqlite*
+/bootstrap/cache/
+/node_modules/
+/public/build/
+/public/hot
+/public/storage
+/storage/
+/tests/
+/vendor/

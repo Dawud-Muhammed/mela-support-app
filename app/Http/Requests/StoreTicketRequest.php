@@ -21,14 +21,16 @@ class StoreTicketRequest extends FormRequest
      */
     public function rules(): array
     {
+        $maxUpload = config('ticket-evidence.max_upload_kib') ?? 10240;
+
         return [
-            'category_id'       => 'required|exists:categories,id',
-            'subject'           => 'required|string|max:255',
-            'description'       => 'required|string',
-            'building'          => 'required|string',
-            'floor'             => 'required|string',
+            'category_id' => 'required|exists:categories,id',
+            'subject' => 'required|string|max:255',
+            'description' => 'required|string',
+            'building' => 'required|string',
+            'floor' => 'required|string',
             'specific_location' => 'required|string',
-            'evidence'          => 'required|image|mimes:jpeg,png,jpg,pdf|max:10240',
+            'evidence' => "required|image|mimes:jpeg,png,jpg|max:{$maxUpload}",
         ];
     }
 }

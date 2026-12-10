@@ -11,6 +11,8 @@ class AgentController extends Controller
 {
     public function store(Request $request)
     {
+        abort_unless($request->user()->role === 'admin', 403);
+
         // 1. Validation (Notice we expect an array for buildings, and confirmed password)
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
